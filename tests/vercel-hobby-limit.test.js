@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import handler from '../api/server-time.js';
+import { APP_VERSION, APP_UPDATED_AT } from '../src/version.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -29,7 +30,8 @@ test('public /api/version URL is preserved with rewrite', () => {
   assert.ok(config.rewrites.some(r => r.source === '/api/version' && r.destination === '/api/server-time?route=version'));
   const response = request('GET', { route: 'version' });
   assert.equal(response.statusCode, 200);
-  assert.equal(response.body.version, '2026.11.18.1');
+  assert.equal(response.body.version, APP_VERSION);
+  assert.equal(response.body.updatedAt, APP_UPDATED_AT);
   assert.ok(typeof response.body.commit === 'string');
   assert.equal(response.headers['Cache-Control'], 'no-store');
 });

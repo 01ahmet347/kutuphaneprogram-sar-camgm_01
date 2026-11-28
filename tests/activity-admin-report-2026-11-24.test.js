@@ -12,7 +12,7 @@ test('faaliyet ilk 60 dakika mor etiket, ek mola sonraki sürede MOLADA',()=>{
  assert.equal(d.breakEndTime,now+90*60000);
 });
 test('kendi faaliyetini doğrudan lider kaldırma ve admin ihbarı sunucuda doğrulanır',()=>{
- const activity=read('../server/activity-module.js');const admin=read('../api/admin-desk.js');const ui=read('../kutuphaneprogramıguncell.jsx');
+ const activity=read('../server/activity-module.js');const admin=read('../api/admin-desk.js');const ui=read('../App.jsx');
  assert.doesNotMatch(activity,/if \(!leader\.canRemoveActivities\)/);
  assert.match(activity,/a\.leaderId!==leader\.username/);
  assert.match(activity,/async leaderRemove\(leader,input\) \{ return transition\(leader,input,'remove'\)/);

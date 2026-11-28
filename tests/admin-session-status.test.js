@@ -60,7 +60,7 @@ test('status endpoint allows only GET', async () => {
 });
 
 test('admin UI does not sign out on Firestore cache/error or unknown HTTP failures', () => {
-  const src = readFileSync(new URL('../kutuphaneprogramıguncell.jsx', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
   const start = src.indexOf('  // Yönetici oturumunu sadece sunucunun kesin kararına göre kapat.');
   const end = src.indexOf('  const stableJson = value =>', start);
   assert.notEqual(start, -1);

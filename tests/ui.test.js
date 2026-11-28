@@ -17,18 +17,19 @@ Object.defineProperty(globalThis,'navigator',{value:{userAgent:'test',onLine:tru
 const fixtureUser={id:'test',name:'Deneme Öğrenci',identityNo:'12345678',pin:'87654321',specialCode:'23456789',activeDeskId:null,strikes:0,breaks:{short:2,long:1},violationHistory:[],lostDeskIds:[]};
 
 test('all retained panels render without runtime reference errors',async()=>{
- const source=await readFile(path.join(project,'kutuphaneprogramıguncell.jsx'),'utf8');
+ const source=await readFile(path.join(project,'App.jsx'),'utf8');
  const temp=await mkdtemp(path.join(project,'.ui-test-'));
  try{
-  const screens=[...['permission_gate','role_select','student_login','student_dash','feedback','public','admin_login'].map(view=>[view,'desks']),...['desks','layout_editor','users','registration','settings','violations','feedback','logs','push_status','qr_print'].map(tab=>['admin_dash',tab])];
+  const screens=[...['permission_gate','role_select','student_login','student_dash','feedback','public','admin_login'].map(view=>[view,'desks']),...['desks','layout_editor','users','registration','settings','violations','feedback','logs','push_status','qr_print','qr_backup','leaders','activities','activity_history','audit_center'].map(tab=>['admin_dash',tab])];
   for(const [view,tab] of screens){
-   const fixture=source.replace("useState('permission_gate')",`useState('${view}')`).replace("useState('desks')",`useState('${tab}')`).replace('const [currentUser, setCurrentUser] = useState(null)',`const [currentUser, setCurrentUser] = useState(${JSON.stringify(fixtureUser)})`);
-   const compiled=transform(fixture,{ transforms:['jsx'], jsxRuntime:'classic', filePath:'kutuphaneprogramıguncell.jsx' }).code;
+   const fixture=source.replace("useState('permission_gate')",`useState('${view}')`).replace("useState('desks')",`useState('${tab}')`).replace('const [adminMenuOpen, setAdminMenuOpen] = useState(false)','const [adminMenuOpen, setAdminMenuOpen] = useState(true)').replace('const [currentUser, setCurrentUser] = useState(null)',`const [currentUser, setCurrentUser] = useState(${JSON.stringify(fixtureUser)})`);
+   const compiled=transform(fixture,{ transforms:['jsx'], jsxRuntime:'classic', filePath:'App.jsx' }).code;
    const output=path.join(project,`.ui-compiled-${view}-${tab}-${process.pid}.mjs`);await writeFile(output,compiled);
    const {default:App}=await import(pathToFileURL(output).href);
    const html=renderToStaticMarkup(React.createElement(App));
    await rm(output,{force:true});
    assert.ok(html.length>100,`${view}/${tab} rendered`);
+   if(view==='admin_dash'){assert.ok(html.includes('Faaliyet Geçmişi ve Raporları'));assert.ok(html.includes('Sistem Denetim Merkezi'));assert.ok(html.includes(`data-admin-tab="${tab}"`));}
    assert.ok(!html.includes('Tutanak'),`${view}/${tab} has no Tutanak controls`);
   }
  }finally{await rm(temp,{recursive:true,force:true});}

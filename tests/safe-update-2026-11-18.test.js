@@ -54,9 +54,9 @@ test('settings update writes only settings and break balances, never desks, QR, 
 });
 
 test('push, QR files and legacy audit deletion are not modified by update', () => {
-  const src = readFileSync(new URL('../kutuphaneprogramıguncell.jsx',import.meta.url),'utf8');
+  const src = readFileSync(new URL('../App.jsx',import.meta.url),'utf8');
   assert.equal(src.includes("addLog('ADMIN_SEKME'"),false);
-  assert.ok(src.includes('Son Güncelleme: 23.11.2026')); // yeni sürüm tarihi
+  assert.ok(src.includes('Son Güncelleme: {APP_UPDATED_AT} · Sürüm {APP_VERSION}')); // tek sürüm kaynağı
   assert.ok(src.includes('manualAssignSearch'));
   assert.ok(src.includes('restrictionReason'));
 });

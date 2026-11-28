@@ -58,7 +58,7 @@ test('previous Google-bound account still requires matching form email',async()=
 });
 
 test('app registration has no Google login popup and leader has no device-change privilege',()=>{
-  const ui=readFileSync(new URL('../kutuphaneprogramıguncell.jsx',import.meta.url),'utf8');
+  const ui=readFileSync(new URL('../App.jsx',import.meta.url),'utf8');
   const api=readFileSync(new URL('../api/student-register.js',import.meta.url),'utf8');
   const leader=readFileSync(new URL('../api/admin-maintenance.js',import.meta.url),'utf8');
   const script=readFileSync(new URL('../google-apps-script/gm-kod-aktarimi.gs',import.meta.url),'utf8');

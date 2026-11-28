@@ -35,7 +35,7 @@ test('manifest and Apple touch icon are served as static assets', async () => {
 });
 
 test('existing live desk, permissions, restriction and push server files stay untouched',async()=>{
-  const jsx = await readFile(path.join(root,'kutuphaneprogramıguncell.jsx'),'utf8');
+  const jsx = await readFile(path.join(root,'App.jsx'),'utf8');
   const block = jsx.substring(jsx.indexOf('const registerPhonePush ='),jsx.indexOf('// Öğrenci sisteme giriş yaptığında daha önce bildirim izni'));
   assert.ok(block.indexOf("4_ios_bildirim_izni_isteniyor") < block.indexOf("2_fcm_destegi_kontrol_ediliyor"));
   assert.match(jsx,/currentApplePushInstallGuidance\(\)/);

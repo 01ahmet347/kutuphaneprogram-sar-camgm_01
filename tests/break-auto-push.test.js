@@ -153,7 +153,7 @@ test('mevcut push API, iPhone service worker ve bildirim kayıt akışı dosyala
   const root=fileURLToPath(new URL('..',import.meta.url));
   const push=await readFile(path.join(root,'api/send-push.js'),'utf8');
   const worker=await readFile(path.join(root,'public/firebase-messaging-sw.js'),'utf8');
-  const jsx=await readFile(path.join(root,'kutuphaneprogramıguncell.jsx'),'utf8');
+  const jsx=await readFile(path.join(root,'App.jsx'),'utf8');
   assert.match(push,/ADMIN_PUSH_TEST/);
   assert.match(push,/sendEachForMulticast/);
   assert.match(worker,/notificationclick/);

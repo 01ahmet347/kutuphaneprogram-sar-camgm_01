@@ -3,7 +3,7 @@ export default {
   content: [
     './index.html',
     './main.js',
-    './kutuphaneprogramıguncell.jsx',
+    './App.jsx',
     './src/**/*.{js,jsx,ts,tsx}',
   ],
   theme: {

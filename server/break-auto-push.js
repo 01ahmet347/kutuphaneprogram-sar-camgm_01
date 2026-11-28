@@ -65,7 +65,7 @@ export async function sendPendingBreakPushNotifications({ collection, sendMultic
             (current.status === 'sending' && Number(current.leaseUntil || 0) > currentAt)) return null;
         const [userSnap, deletedSnap] = await Promise.all([
           tx.get(collection(current.targetRole==='leader'?'sgmLeaders':'sgmUsers').doc(String(current.userId || ''))),
-          current.targetRole==='leader'?null:tx.get(collection('sgmDeletedUsers').doc(String(current.userId || '')))
+          current.targetRole==='leader'?null:tx.get(collection('sgmDeletedUsers').doc(String(current.userId || ''))) 
         ]);
         const activitySnap=current.targetRole==='leader'&&current.activityId?await tx.get(collection('sgmActivities').doc(current.activityId)):null;
         const attempts = Number(current.attempts || 0) + 1;

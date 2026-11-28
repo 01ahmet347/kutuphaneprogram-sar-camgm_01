@@ -202,7 +202,7 @@ test('a deleted account cannot reserve even if an old client has recreated its d
 });
 test('the application persistence function does not recreate a deleted user from stale state',async()=>{
   const old=user('a'),db=memoryDatabase({'sgmDeletedUsers/a':{id:'a'}});
-  const source=readFileSync(new URL('../kutuphaneprogramıguncell.jsx',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../App.jsx',import.meta.url),'utf8');
   const a=source.indexOf('  const persistRowsNow ='),b=source.indexOf('  const persistGranularStateNow =',a);
   const context={db,runTransaction:db.runTransaction,getLiveDoc:db.ref,rowsToMap:rowMap,stableJson:JSON.stringify,
     mapLimited,atomicFieldPatch,granularBaselineRef:{current:{users:rowMap([old])}},isRecordDeleted:()=>false,
@@ -222,7 +222,7 @@ test('bulk requests respect concurrency and preserve failures',async()=>{
 });
 
 function applicationAppend(db, online=true) {
- const source=readFileSync(new URL('../kutuphaneprogramıguncell.jsx',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../App.jsx',import.meta.url),'utf8');
  const a=source.indexOf('  const readAppendOutbox ='),b=source.indexOf('  const flushAuditOutbox =',a);
  const store=new Map();
  const context={db,fbUser:{uid:'test'},adminAuthorized:true,navigator:{onLine:online},quotaBackoffUntilRef:{current:0},appendOutboxRef:{current:null},getLiveDoc:db.ref,runTransaction:db.runTransaction,stableJson:JSON.stringify,isRecordDeleted:()=>false,localStorage:{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},console};

@@ -1,3 +1,4 @@
+import { APP_VERSION, APP_UPDATED_AT } from '../src/version.js';
 // Keep both public utility endpoints in one Vercel function so the project
 // stays within the Hobby plan limit (12 Serverless Functions).
 // /api/version is rewritten here with ?route=version in vercel.json.
@@ -10,7 +11,8 @@ export default function handler(req, res) {
     // Maintain the existing /api/version response and cache semantics.
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
-      version: '2026.11.18.1',
+      version: APP_VERSION,
+      updatedAt: APP_UPDATED_AT,
       commit: process.env.VERCEL_GIT_COMMIT_SHA || 'manual-upload'
     });
   }

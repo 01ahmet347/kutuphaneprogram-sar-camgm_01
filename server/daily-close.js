@@ -4,7 +4,7 @@ import { dataCollection } from './firebase-admin.js';
 import { deskNeedsClosing } from './desk-integrity.js';
 import { allowedBreakCount } from '../src/break-policy.js';
 
-import { closingDay, nextDay } from '../src/closing-schedule.js';
+import { closingDay, nextDay, istanbulClock } from '../src/closing-schedule.js';
 export { closingDay, istanbulClock, afterClosing, outsideLibraryHours } from '../src/closing-schedule.js';
 
 export function closingDesk(desk) {
