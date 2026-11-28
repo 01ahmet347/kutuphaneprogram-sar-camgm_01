@@ -1,0 +1,1327 @@
+TAP version 13
+# Subtest: faaliyet ilk 60 dakika mor etiket, ek mola sonraki sürede MOLADA
+ok 1 - faaliyet ilk 60 dakika mor etiket, ek mola sonraki sürede MOLADA
+  ---
+  duration_ms: 0.999634
+  type: 'test'
+  ...
+# Subtest: yetkilendirilmiş lider kaldırma ve admin ihbarı sunucuda doğrulanır
+ok 2 - yetkilendirilmiş lider kaldırma ve admin ihbarı sunucuda doğrulanır
+  ---
+  duration_ms: 5.08319
+  type: 'test'
+  ...
+# Subtest: Faaliyet hareketleri hem kendi arşivine hem ana sistem auditine atomik yazılır
+ok 3 - Faaliyet hareketleri hem kendi arşivine hem ana sistem auditine atomik yazılır
+  ---
+  duration_ms: 0.945663
+  type: 'test'
+  ...
+# Subtest: Ek mola, başvuru ve onay işlemlerinin türleri ayrı ayrı loglanır
+ok 4 - Ek mola, başvuru ve onay işlemlerinin türleri ayrı ayrı loglanır
+  ---
+  duration_ms: 1.057411
+  type: 'test'
+  ...
+# Subtest: faaliyet: onay bekleme masayı değiştirmez; onayda 60 dk başlar; kapatma mevcut oturumu kesmez
+ok 5 - faaliyet: onay bekleme masayı değiştirmez; onayda 60 dk başlar; kapatma mevcut oturumu kesmez
+  ---
+  duration_ms: 5.117312
+  type: 'test'
+  ...
+# Subtest: faaliyet: yalnızca tek 15/30 dk ek mola, 1 birleştirme hakkı; çift ekleme yasak
+ok 6 - faaliyet: yalnızca tek 15/30 dk ek mola, 1 birleştirme hakkı; çift ekleme yasak
+  ---
+  duration_ms: 18.17911
+  type: 'test'
+  ...
+# Subtest: normal 15+30 mola tek transaction ile iki bakiye düşürür, iki hak sınırını uygular
+ok 7 - normal 15+30 mola tek transaction ile iki bakiye düşürür, iki hak sınırını uygular
+  ---
+  duration_ms: 2.548014
+  type: 'test'
+  ...
+# Subtest: form imzası e-posta dahilken değiştirilmiş e-postayı reddeder; eski imzalar uyumlu kalır
+ok 8 - form imzası e-posta dahilken değiştirilmiş e-postayı reddeder; eski imzalar uyumlu kalır
+  ---
+  duration_ms: 1.032804
+  type: 'test'
+  ...
+# Subtest: reddedilen öğrenci masası, QR ve mola bakiyesi değişmeden kalır; başka lider onaylayamaz
+ok 9 - reddedilen öğrenci masası, QR ve mola bakiyesi değişmeden kalır; başka lider onaylayamaz
+  ---
+  duration_ms: 2.130296
+  type: 'test'
+  ...
+# Subtest: faaliyet ek mola iki günlük birleştirme hakkı dolduğunda reddedilir
+ok 10 - faaliyet ek mola iki günlük birleştirme hakkı dolduğunda reddedilir
+  ---
+  duration_ms: 0.924131
+  type: 'test'
+  ...
+# Subtest: lider faaliyet kaldırma talebi açar; yönetici onaylayınca kayıtlar ve QR korunur
+ok 11 - lider faaliyet kaldırma talebi açar; yönetici onaylayınca kayıtlar ve QR korunur
+  ---
+  duration_ms: 2.653574
+  type: 'test'
+  ...
+# Subtest: bekleyen öğrenciler varken yönetici kaldırma onayı reddedilir; talep geri çevrilebilir
+ok 12 - bekleyen öğrenciler varken yönetici kaldırma onayı reddedilir; talep geri çevrilebilir
+  ---
+  duration_ms: 1.142319
+  type: 'test'
+  ...
+# Subtest: yönetici doğrudan kaldırabilir, öğrenci kaydı ve QR değişmez
+ok 13 - yönetici doğrudan kaldırabilir, öğrenci kaydı ve QR değişmez
+  ---
+  duration_ms: 0.620474
+  type: 'test'
+  ...
+# Subtest: V2 40 dakika, ek short: kalan 15 dakika
+ok 14 - V2 40 dakika, ek short: kalan 15 dakika
+  ---
+  duration_ms: 20.068273
+  type: 'test'
+  ...
+# Subtest: V2 60 dakika, ek long: kalan 30 dakika
+ok 15 - V2 60 dakika, ek long: kalan 30 dakika
+  ---
+  duration_ms: 2.402485
+  type: 'test'
+  ...
+# Subtest: V2 70 dakika, ek short: kalan 5 dakika
+ok 16 - V2 70 dakika, ek short: kalan 5 dakika
+  ---
+  duration_ms: 1.443302
+  type: 'test'
+  ...
+# Subtest: V2 80 dakika, ek long: kalan 10 dakika
+ok 17 - V2 80 dakika, ek long: kalan 10 dakika
+  ---
+  duration_ms: 1.785888
+  type: 'test'
+  ...
+# Subtest: V2 100 dakika, ek long: kalan 0 dakika
+ok 18 - V2 100 dakika, ek long: kalan 0 dakika
+  ---
+  duration_ms: 1.804446
+  type: 'test'
+  ...
+# Subtest: V2 90 dakika, ek null: kalan 0 dakika
+ok 19 - V2 90 dakika, ek null: kalan 0 dakika
+  ---
+  duration_ms: 1.095249
+  type: 'test'
+  ...
+# Subtest: V2 izin: başka lider bitiremez, yönetici bitirebilir; arşiv silmez
+ok 20 - V2 izin: başka lider bitiremez, yönetici bitirebilir; arşiv silmez
+  ---
+  duration_ms: 2.061112
+  type: 'test'
+  ...
+# Subtest: V2 faaliyet başladıktan sonra başka masa oturumuna dokunmaz
+ok 21 - V2 faaliyet başladıktan sonra başka masa oturumuna dokunmaz
+  ---
+  duration_ms: 1.857715
+  type: 'test'
+  ...
+# Subtest: V2 yalnızca yeni oluşturulan faaliyetlerde opt-in
+ok 22 - V2 yalnızca yeni oluşturulan faaliyetlerde opt-in
+  ---
+  duration_ms: 0.510488
+  type: 'test'
+  ...
+# Subtest: V2 QR dönüşü sadece faaliyet sonrası hemen molaya izin verir
+ok 23 - V2 QR dönüşü sadece faaliyet sonrası hemen molaya izin verir
+  ---
+  duration_ms: 3.05056
+  type: 'test'
+  ...
+# Subtest: V2 ek mola kullanan öğrenci dönüşte 30 dk çalışır; 10 sn geçiş süresi
+ok 24 - V2 ek mola kullanan öğrenci dönüşte 30 dk çalışır; 10 sn geçiş süresi
+  ---
+  duration_ms: 1.225074
+  type: 'test'
+  ...
+# Subtest: V2 5 dk dolmadan boşaltılmaz; dolunca ihlalsiz ve QR korunur
+ok 25 - V2 5 dk dolmadan boşaltılmaz; dolunca ihlalsiz ve QR korunur
+  ---
+  duration_ms: 3.414799
+  type: 'test'
+  ...
+# Subtest: V2 lider bitirmeden süre dolması boşaltma yapmaz
+ok 26 - V2 lider bitirmeden süre dolması boşaltma yapmaz
+  ---
+  duration_ms: 0.893254
+  type: 'test'
+  ...
+# node:internal/modules/package_json_reader:256
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'firebase-admin' imported from /mnt/data/work/kutuphaneprogram-sar-camgm_01-main/api/admin-login.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:256:9)
+#     at packageResolve (node:internal/modules/esm/resolve:768:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:854:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:984:11)
+#     at ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:704:25)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:687:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:137:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.16.0
+# Subtest: tests/admin-login.test.js
+not ok 5 - tests/admin-login.test.js
+  ---
+  duration_ms: 51.994858
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/admin-login.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:256
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'firebase-admin' imported from /mnt/data/work/kutuphaneprogram-sar-camgm_01-main/server/firebase-admin.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:256:9)
+#     at packageResolve (node:internal/modules/esm/resolve:768:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:854:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:984:11)
+#     at ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:704:25)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:687:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:137:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.16.0
+# Subtest: tests/admin-session-status.test.js
+not ok 6 - tests/admin-session-status.test.js
+  ---
+  duration_ms: 57.749834
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/admin-session-status.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:256
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'firebase-admin' imported from /mnt/data/work/kutuphaneprogram-sar-camgm_01-main/server/firebase-admin.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:256:9)
+#     at packageResolve (node:internal/modules/esm/resolve:768:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:854:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:984:11)
+#     at ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:704:25)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:687:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:137:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.16.0
+# Subtest: tests/admin-session.test.js
+not ok 7 - tests/admin-session.test.js
+  ---
+  duration_ms: 39.858527
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/admin-session.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/package_json_reader:256
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'firebase-admin' imported from /mnt/data/work/kutuphaneprogram-sar-camgm_01-main/api/admin-student-create.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:256:9)
+#     at packageResolve (node:internal/modules/esm/resolve:768:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:854:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:984:11)
+#     at ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:704:25)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:687:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:137:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.16.0
+# Subtest: tests/admin-student-create.test.js
+not ok 8 - tests/admin-student-create.test.js
+  ---
+  duration_ms: 43.602822
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/admin-student-create.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: each archive bucket exports validated versioned backup
+ok 31 - each archive bucket exports validated versioned backup
+  ---
+  duration_ms: 1.176661
+  type: 'test'
+  ...
+# Subtest: cross-section imports and invalid content are rejected
+ok 32 - cross-section imports and invalid content are rejected
+  ---
+  duration_ms: 0.30557
+  type: 'test'
+  ...
+# Subtest: one hour break is visible on Fridays only and is independent of the other breaks
+ok 33 - one hour break is visible on Fridays only and is independent of the other breaks
+  ---
+  duration_ms: 16.998803
+  type: 'test'
+  ...
+# Subtest: a single 60-minute Friday break debits only once across retries
+ok 34 - a single 60-minute Friday break debits only once across retries
+  ---
+  duration_ms: 2.53175
+  type: 'test'
+  ...
+# Subtest: verified early interruption refunds once without touching a new owner
+ok 35 - verified early interruption refunds once without touching a new owner
+  ---
+  duration_ms: 0.719863
+  type: 'test'
+  ...
+# Subtest: legitimate QR return never refunds; another owner cannot use old account
+ok 36 - legitimate QR return never refunds; another owner cannot use old account
+  ---
+  duration_ms: 1.685146
+  type: 'test'
+  ...
+# Subtest: admin stale snapshots cannot write ownership, timer or daily quota
+ok 37 - admin stale snapshots cannot write ownership, timer or daily quota
+  ---
+  duration_ms: 0.713784
+  type: 'test'
+  ...
+# Subtest: bildirim kısa mola, masa, 30 dk engeli ve ihlal yok metnini içerir
+ok 38 - bildirim kısa mola, masa, 30 dk engeli ve ihlal yok metnini içerir
+  ---
+  duration_ms: 13.053044
+  type: 'test'
+  ...
+# Subtest: FCM kabulü sonrasında tek gönderim ve YP logu; kullanıcı/tokenlar değişmez
+ok 39 - FCM kabulü sonrasında tek gönderim ve YP logu; kullanıcı/tokenlar değişmez
+  ---
+  duration_ms: 2.124067
+  type: 'test'
+  ...
+# Subtest: push token yoksa FCM çağrılmaz, kayıtlara zarar gelmez
+ok 40 - push token yoksa FCM çağrılmaz, kayıtlara zarar gelmez
+  ---
+  duration_ms: 0.249085
+  type: 'test'
+  ...
+# Subtest: silinmiş öğrenciye bildirim gönderilmez
+ok 41 - silinmiş öğrenciye bildirim gönderilmez
+  ---
+  duration_ms: 0.322525
+  type: 'test'
+  ...
+# Subtest: FCM arızası otomatik tekrar denenir, 5 denemede durur ve YP gönderildi logu oluşmaz
+ok 42 - FCM arızası otomatik tekrar denenir, 5 denemede durur ve YP gönderildi logu oluşmaz
+  ---
+  duration_ms: 2.519272
+  type: 'test'
+  ...
+# Subtest: yeni veya halen işlemdeki lease tekrar aynı anda push yollamaz
+ok 43 - yeni veya halen işlemdeki lease tekrar aynı anda push yollamaz
+  ---
+  duration_ms: 0.506372
+  type: 'test'
+  ...
+# Subtest: çok eski push gönderilmez; yanlış öğrenciye geç gitmez
+ok 44 - çok eski push gönderilmez; yanlış öğrenciye geç gitmez
+  ---
+  duration_ms: 0.246171
+  type: 'test'
+  ...
+# Subtest: YP logu bilerek silinmişse tekrar oluşturulmaz, push yine gönderilir
+ok 45 - YP logu bilerek silinmişse tekrar oluşturulmaz, push yine gönderilir
+  ---
+  duration_ms: 0.406903
+  type: 'test'
+  ...
+# Subtest: mevcut push API, iPhone service worker ve bildirim kayıt akışı dosyaları korunur
+ok 46 - mevcut push API, iPhone service worker ve bildirim kayıt akışı dosyaları korunur
+  ---
+  duration_ms: 11.214188
+  type: 'test'
+  ...
+# Subtest: süre dolunca masa boşalır; yalnızca oturum alanları değişir, 30 dakika ve YP kayıtları oluşur
+ok 47 - süre dolunca masa boşalır; yalnızca oturum alanları değişir, 30 dakika ve YP kayıtları oluşur
+  ---
+  duration_ms: 17.085113
+  type: 'test'
+  ...
+# Subtest: süre tam 00:00 olduğunda boşaltılır, ikinci kontrol 30 dakikayı uzatmaz
+ok 48 - süre tam 00:00 olduğunda boşaltılır, ikinci kontrol 30 dakikayı uzatmaz
+  ---
+  duration_ms: 1.998367
+  type: 'test'
+  ...
+# Subtest: QR ile erken dönüş, henüz bitmeyen süre veya farklı kullanıcı asla düşürülmez
+ok 49 - QR ile erken dönüş, henüz bitmeyen süre veya farklı kullanıcı asla düşürülmez
+  ---
+  duration_ms: 0.989139
+  type: 'test'
+  ...
+# Subtest: hesap kaybolmuş, silinmiş veya başka masaya bağlanmışsa öğrenci ve masa korunur
+ok 50 - hesap kaybolmuş, silinmiş veya başka masaya bağlanmışsa öğrenci ve masa korunur
+  ---
+  duration_ms: 0.362425
+  type: 'test'
+  ...
+# Subtest: YP tarafından silinmiş önceki 00:00 logu geri oluşturulmaz
+ok 51 - YP tarafından silinmiş önceki 00:00 logu geri oluşturulmaz
+  ---
+  duration_ms: 1.122529
+  type: 'test'
+  ...
+# Subtest: ana kullanıcı düşürülürken geçerli misafir silinmez, masa misafire geçer
+ok 52 - ana kullanıcı düşürülürken geçerli misafir silinmez, masa misafire geçer
+  ---
+  duration_ms: 0.670349
+  type: 'test'
+  ...
+# Subtest: ana kullanıcı düşerken misafirin devam eden molası korunur
+ok 53 - ana kullanıcı düşerken misafirin devam eden molası korunur
+  ---
+  duration_ms: 0.619362
+  type: 'test'
+  ...
+# Subtest: geçersiz misafir kayıtları bütün masayı silmeye yol açmaz
+ok 54 - geçersiz misafir kayıtları bütün masayı silmeye yol açmaz
+  ---
+  duration_ms: 0.301053
+  type: 'test'
+  ...
+# Subtest: eski misafirin molası dolunca yalnızca misafir düşer
+ok 55 - eski misafirin molası dolunca yalnızca misafir düşer
+  ---
+  duration_ms: 0.958983
+  type: 'test'
+  ...
+# Subtest: telefon kapalıyken zamanlayıcı tüm masa adaylarını sunucudan kontrol eder
+ok 56 - telefon kapalıyken zamanlayıcı tüm masa adaylarını sunucudan kontrol eder
+  ---
+  duration_ms: 1.383392
+  type: 'test'
+  ...
+# Subtest: misafir ile sahibi aynı anda moladaysa her iki öğrenci ayrı ayrı düşer
+ok 57 - misafir ile sahibi aynı anda moladaysa her iki öğrenci ayrı ayrı düşer
+  ---
+  duration_ms: 1.533418
+  type: 'test'
+  ...
+# Subtest: mola 00:00 olunca hâlâ moladaki öğrencinin logu sunucuda bir kez yazılır
+ok 58 - mola 00:00 olunca hâlâ moladaki öğrencinin logu sunucuda bir kez yazılır
+  ---
+  duration_ms: 20.286471
+  type: 'test'
+  ...
+# Subtest: mola süresi bitmemiş, QR dönüşü yapılmış veya masa el değiştirmişse log yazılmaz
+ok 59 - mola süresi bitmemiş, QR dönüşü yapılmış veya masa el değiştirmişse log yazılmaz
+  ---
+  duration_ms: 2.543297
+  type: 'test'
+  ...
+# Subtest: kullanıcının güncel masa bağlantısı yoksa log yazılmaz
+ok 60 - kullanıcının güncel masa bağlantısı yoksa log yazılmaz
+  ---
+  duration_ms: 0.243747
+  type: 'test'
+  ...
+# Subtest: süre tam 00:00 olduğunda sunucu log yazar
+ok 61 - süre tam 00:00 olduğunda sunucu log yazar
+  ---
+  duration_ms: 0.588585
+  type: 'test'
+  ...
+# Subtest: aynı uid farklı oturumundan ikinci mola logu ayrı kaydolur
+ok 62 - aynı uid farklı oturumundan ikinci mola logu ayrı kaydolur
+  ---
+  duration_ms: 0.792482
+  type: 'test'
+  ...
+# Subtest: silinmiş log tombstone veya mevcut log kaydı korunur
+ok 63 - silinmiş log tombstone veya mevcut log kaydı korunur
+  ---
+  duration_ms: 0.871982
+  type: 'test'
+  ...
+# Subtest: student-activity eylemi yalnızca doğrulanmış öğrencinin masası için tetiklenir
+ok 64 - student-activity eylemi yalnızca doğrulanmış öğrencinin masası için tetiklenir
+  ---
+  duration_ms: 0.618761
+  type: 'test'
+  ...
+# Subtest: öğrenci açılışında yetkisiz veya eski masaya log üretilemez
+ok 65 - öğrenci açılışında yetkisiz veya eski masaya log üretilemez
+  ---
+  duration_ms: 0.355465
+  type: 'test'
+  ...
+# node:internal/modules/package_json_reader:256
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'firebase-admin' imported from /mnt/data/work/kutuphaneprogram-sar-camgm_01-main/api/cron-close.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:256:9)
+#     at packageResolve (node:internal/modules/esm/resolve:768:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:854:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:984:11)
+#     at ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:704:25)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:687:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:137:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.16.0
+# Subtest: tests/closing.test.js
+not ok 14 - tests/closing.test.js
+  ---
+  duration_ms: 48.340899
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/closing.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: a desk marked available cannot leave a user showing active desk 9
+ok 67 - a desk marked available cannot leave a user showing active desk 9
+  ---
+  duration_ms: 1.453868
+  type: 'test'
+  ...
+# Subtest: valid owner and valid guest keep their active desk; other student does not
+ok 68 - valid owner and valid guest keep their active desk; other student does not
+  ---
+  duration_ms: 0.202274
+  type: 'test'
+  ...
+# Subtest: valid reservation is preserved; missing/expired reservations are repaired
+ok 69 - valid reservation is preserved; missing/expired reservations are repaired
+  ---
+  duration_ms: 0.269766
+  type: 'test'
+  ...
+# Subtest: releasing an already available desk also repairs orphaned users
+ok 70 - releasing an already available desk also repairs orphaned users
+  ---
+  duration_ms: 0.397718
+  type: 'test'
+  ...
+# Subtest: a stale client cannot write active desks or reservations after closing or before opening
+ok 71 - a stale client cannot write active desks or reservations after closing or before opening
+  ---
+  duration_ms: 24.963229
+  type: 'test'
+  ...
+# Subtest: 22:00 server closing clears orphaned users, preserves credentials/QR; rechecks marker
+ok 72 - 22:00 server closing clears orphaned users, preserves credentials/QR; rechecks marker
+  ---
+  duration_ms: 4.300252
+  type: 'test'
+  ...
+# Subtest: Firestore rules grant global access only to admin custom claims
+ok 73 - Firestore rules grant global access only to admin custom claims
+  ---
+  duration_ms: 0.84422
+  type: 'test'
+  ...
+# Subtest: student Firestore access is bound to the matching UID and does not grant writes
+ok 74 - student Firestore access is bound to the matching UID and does not grant writes
+  ---
+  duration_ms: 0.261995
+  type: 'test'
+  ...
+# Subtest: stale admin browsers cannot mutate Firestore-owned desk sessions
+ok 75 - stale admin browsers cannot mutate Firestore-owned desk sessions
+  ---
+  duration_ms: 1.106726
+  type: 'test'
+  ...
+# Subtest: old admin tabs cannot overwrite server-approved restrictions
+ok 76 - old admin tabs cannot overwrite server-approved restrictions
+  ---
+  duration_ms: 0.123025
+  type: 'test'
+  ...
+# Subtest: iOS Safari instructions only outside the Home Screen app
+ok 77 - iOS Safari instructions only outside the Home Screen app
+  ---
+  duration_ms: 0.782818
+  type: 'test'
+  ...
+# Subtest: manifest and Apple touch icon are served as static assets
+ok 78 - manifest and Apple touch icon are served as static assets
+  ---
+  duration_ms: 8.81715
+  type: 'test'
+  ...
+# Subtest: existing live desk, permissions, restriction and push server files stay untouched
+ok 79 - existing live desk, permissions, restriction and push server files stay untouched
+  ---
+  duration_ms: 6.05311
+  type: 'test'
+  ...
+# Subtest: 22:00 Istanbul boundary and real day session are validated, not the report creation time
+ok 80 - 22:00 Istanbul boundary and real day session are validated, not the report creation time
+  ---
+  duration_ms: 19.958889
+  type: 'test'
+  ...
+# Subtest: 07:15 report against yesterday's occupied/on_break desk is rejected without any writes
+not ok 81 - 07:15 report against yesterday's occupied/on_break desk is rejected without any writes
+  ---
+  duration_ms: 2.544529
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/morning-safety.test.js:60:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (file:///mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/morning-safety.test.js:67:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a fresh genuine desk session still allows the existing report behavior
+ok 82 - a fresh genuine desk session still allows the existing report behavior
+  ---
+  duration_ms: 0.434513
+  type: 'test'
+  ...
+# Subtest: a newly issued 07:15 report on an old session cannot cause a 07:20 violation
+not ok 83 - a newly issued 07:15 report on an old session cannot cause a 07:20 violation
+  ---
+  duration_ms: 3.381168
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/morning-safety.test.js:84:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'report_timeout'
+    - 'closing_grace'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'closing_grace'
+  actual: 'report_timeout'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/morning-safety.test.js:92:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: morning recovery clears only confirmed yesterday sessions and linked desk fields, preserving accounts, QR, and today desk
+ok 84 - morning recovery clears only confirmed yesterday sessions and linked desk fields, preserving accounts, QR, and today desk
+  ---
+  duration_ms: 2.193231
+  type: 'test'
+  ...
+# Subtest: only authenticated student can call the day-recovery endpoint without deskId
+not ok 85 - only authenticated student can call the day-recovery endpoint without deskId
+  ---
+  duration_ms: 0.632311
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/morning-safety.test.js:131:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    400 !== 200
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 200
+  actual: 400
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/morning-safety.test.js:138:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: new registration requires a verified form; old accounts are not retroactively gated
+ok 86 - new registration requires a verified form; old accounts are not retroactively gated
+  ---
+  duration_ms: 1.049209
+  type: 'test'
+  ...
+# Subtest: new student receives no token until submitted form is verified
+ok 87 - new student receives no token until submitted form is verified
+  ---
+  duration_ms: 1.027686
+  type: 'test'
+  ...
+# Subtest: form status can be checked without issuing authentication token
+ok 88 - form status can be checked without issuing authentication token
+  ---
+  duration_ms: 0.181263
+  type: 'test'
+  ...
+# Subtest: verified student obtains token without leader first approval
+ok 89 - verified student obtains token without leader first approval
+  ---
+  duration_ms: 0.376556
+  type: 'test'
+  ...
+# Subtest: new permissions cannot be rewritten by old admin client cache
+ok 90 - new permissions cannot be rewritten by old admin client cache
+  ---
+  duration_ms: 0.445951
+  type: 'test'
+  ...
+# Subtest: new leader and audit collections deny direct Firestore client access
+ok 91 - new leader and audit collections deny direct Firestore client access
+  ---
+  duration_ms: 1.105183
+  type: 'test'
+  ...
+# Subtest: leader passwords are salted, hash-verified, never stored as plain text
+ok 92 - leader passwords are salted, hash-verified, never stored as plain text
+  ---
+  duration_ms: 206.211524
+  type: 'test'
+  ...
+# Subtest: leader input validation rejects weak passwords and invalid IDs
+ok 93 - leader input validation rejects weak passwords and invalid IDs
+  ---
+  duration_ms: 0.290687
+  type: 'test'
+  ...
+# Subtest: Google Form HMAC uses matching timestamp/code/response ID
+ok 94 - Google Form HMAC uses matching timestamp/code/response ID
+  ---
+  duration_ms: 0.863349
+  type: 'test'
+  ...
+# Subtest: one main Google Form verifies code, opens login and creates a single email binding
+ok 95 - one main Google Form verifies code, opens login and creates a single email binding
+  ---
+  duration_ms: 2.953074
+  type: 'test'
+  ...
+# Subtest: same verified form email cannot activate a second student code
+ok 96 - same verified form email cannot activate a second student code
+  ---
+  duration_ms: 0.687154
+  type: 'test'
+  ...
+# Subtest: older form without respondent email still works, without claiming email uniqueness
+ok 97 - older form without respondent email still works, without claiming email uniqueness
+  ---
+  duration_ms: 0.17927
+  type: 'test'
+  ...
+# Subtest: previous Google-bound account still requires matching form email
+ok 98 - previous Google-bound account still requires matching form email
+  ---
+  duration_ms: 0.212249
+  type: 'test'
+  ...
+# Subtest: app registration has no Google login popup and leader has no device-change privilege
+ok 99 - app registration has no Google login popup and leader has no device-change privilege
+  ---
+  duration_ms: 7.027327
+  type: 'test'
+  ...
+# Subtest: device ID is validated; hash is deterministic and does not reveal raw ID
+ok 100 - device ID is validated; hash is deterministic and does not reveal raw ID
+  ---
+  duration_ms: 0.925413
+  type: 'test'
+  ...
+# Subtest: old student login preserves token behavior
+ok 101 - old student login preserves token behavior
+  ---
+  duration_ms: 0.490939
+  type: 'test'
+  ...
+# Subtest: new student can use same account from a different device without extra leader approval
+ok 102 - new student can use same account from a different device without extra leader approval
+  ---
+  duration_ms: 0.220191
+  type: 'test'
+  ...
+# Subtest: new student still cannot login until Google Form is verified
+ok 103 - new student still cannot login until Google Form is verified
+  ---
+  duration_ms: 0.155574
+  type: 'test'
+  ...
+# Subtest: form status can be checked without issuing token
+ok 104 - form status can be checked without issuing token
+  ---
+  duration_ms: 0.172529
+  type: 'test'
+  ...
+# Subtest: new device collection is protected and registration remains server-side
+ok 105 - new device collection is protected and registration remains server-side
+  ---
+  duration_ms: 1.380298
+  type: 'test'
+  ...
+# Subtest: restriction lift preserves active desk, credentials and archived violations
+ok 106 - restriction lift preserves active desk, credentials and archived violations
+  ---
+  duration_ms: 3.731626
+  type: 'test'
+  ...
+# Subtest: old violations remain archived but cannot trigger another restriction after approval
+ok 107 - old violations remain archived but cannot trigger another restriction after approval
+  ---
+  duration_ms: 0.397087
+  type: 'test'
+  ...
+# Subtest: report started before admin pardon cannot expire later into a restriction or vacant desk
+ok 108 - report started before admin pardon cannot expire later into a restriction or vacant desk
+  ---
+  duration_ms: 0.651801
+  type: 'test'
+  ...
+# Subtest: stale admin restriction update conflicts after approval; unrelated name change keeps approval
+ok 109 - stale admin restriction update conflicts after approval; unrelated name change keeps approval
+  ---
+  duration_ms: 4.194753
+  type: 'test'
+  ...
+# Subtest: administrator manually lifts a restriction via editor without clearing session
+ok 110 - administrator manually lifts a restriction via editor without clearing session
+  ---
+  duration_ms: 0.529767
+  type: 'test'
+  ...
+# Subtest: dynamic closing never touches active desks before updated close time
+ok 111 - dynamic closing never touches active desks before updated close time
+  ---
+  duration_ms: 19.282991
+  type: 'test'
+  ...
+# Subtest: late opening honors original 22:00 and newly configured 23:00
+ok 112 - late opening honors original 22:00 and newly configured 23:00
+  ---
+  duration_ms: 0.722026
+  type: 'test'
+  ...
+# Subtest: settings input validation keeps existing overnight configurations
+ok 113 - settings input validation keeps existing overnight configurations
+  ---
+  duration_ms: 0.731241
+  type: 'test'
+  ...
+# Subtest: new break entitlements preserve already used amounts
+ok 114 - new break entitlements preserve already used amounts
+  ---
+  duration_ms: 0.922378
+  type: 'test'
+  ...
+# Subtest: settings update writes only settings and break balances, never desks, QR, users credentials, or previous audit
+ok 115 - settings update writes only settings and break balances, never desks, QR, users credentials, or previous audit
+  ---
+  duration_ms: 0.975929
+  type: 'test'
+  ...
+# Subtest: push, QR files and legacy audit deletion are not modified by update
+ok 116 - push, QR files and legacy audit deletion are not modified by update
+  ---
+  duration_ms: 4.473042
+  type: 'test'
+  ...
+# Subtest: student activity endpoint only accepts POST and requires authentication
+ok 117 - student activity endpoint only accepts POST and requires authentication
+  ---
+  duration_ms: 1.181187
+  type: 'test'
+  ...
+# Subtest: student feedback forwards only validated content and stable record id
+ok 118 - student feedback forwards only validated content and stable record id
+  ---
+  duration_ms: 0.893234
+  type: 'test'
+  ...
+# Subtest: student activity rejects attempts to append administrative or violation records
+ok 119 - student activity rejects attempts to append administrative or violation records
+  ---
+  duration_ms: 0.247082
+  type: 'test'
+  ...
+# Subtest: student push-token request validates token size and is bound to authenticated uid
+ok 120 - student push-token request validates token size and is bound to authenticated uid
+  ---
+  duration_ms: 0.229956
+  type: 'test'
+  ...
+# Subtest: student desk endpoint only accepts POST
+ok 121 - student desk endpoint only accepts POST
+  ---
+  duration_ms: 1.134818
+  type: 'test'
+  ...
+# Subtest: student desk endpoint rejects unauthenticated requests
+ok 122 - student desk endpoint rejects unauthenticated requests
+  ---
+  duration_ms: 0.256416
+  type: 'test'
+  ...
+# Subtest: student desk endpoint validates inputs and binds mutations to authenticated uid
+ok 123 - student desk endpoint validates inputs and binds mutations to authenticated uid
+  ---
+  duration_ms: 0.498371
+  type: 'test'
+  ...
+# Subtest: student desk endpoint routes break, report, verification, and leave actions through authenticated uid
+ok 124 - student desk endpoint routes break, report, verification, and leave actions through authenticated uid
+  ---
+  duration_ms: 1.780159
+  type: 'test'
+  ...
+# Subtest: Istanbul day key follows the library timezone
+ok 125 - Istanbul day key follows the library timezone
+  ---
+  duration_ms: 21.355024
+  type: 'test'
+  ...
+# Subtest: leave endpoint returns stale-session reconciliation without creating a false 30-minute wait
+ok 126 - leave endpoint returns stale-session reconciliation without creating a false 30-minute wait
+  ---
+  duration_ms: 0.297598
+  type: 'test'
+  ...
+# Subtest: student login rejects unsupported methods
+ok 127 - student login rejects unsupported methods
+  ---
+  duration_ms: 0.759933
+  type: 'test'
+  ...
+# Subtest: student login validates credential shape before lookup
+ok 128 - student login validates credential shape before lookup
+  ---
+  duration_ms: 0.216877
+  type: 'test'
+  ...
+# Subtest: student login throttles before querying credential records
+ok 129 - student login throttles before querying credential records
+  ---
+  duration_ms: 0.178338
+  type: 'test'
+  ...
+# Subtest: student login returns a student token and excludes credentials and push tokens
+ok 130 - student login returns a student token and excludes credentials and push tokens
+  ---
+  duration_ms: 1.044522
+  type: 'test'
+  ...
+# Subtest: student login rejects incorrect, ambiguous, and deleted credentials
+ok 131 - student login rejects incorrect, ambiguous, and deleted credentials
+  ---
+  duration_ms: 0.353252
+  type: 'test'
+  ...
+# Subtest: student registration rejects unsupported methods
+ok 132 - student registration rejects unsupported methods
+  ---
+  duration_ms: 1.034137
+  type: 'test'
+  ...
+# Subtest: student registration requires an authenticated anonymous user
+ok 133 - student registration requires an authenticated anonymous user
+  ---
+  duration_ms: 0.357899
+  type: 'test'
+  ...
+# Subtest: student registration throttles before creating another account
+ok 134 - student registration throttles before creating another account
+  ---
+  duration_ms: 0.211469
+  type: 'test'
+  ...
+# Subtest: student registration returns a profile separately from generated credentials
+ok 135 - student registration returns a profile separately from generated credentials
+  ---
+  duration_ms: 1.026284
+  type: 'test'
+  ...
+# Subtest: student record stays pending approval and credentials are eight digits
+ok 136 - student record stays pending approval and credentials are eight digits
+  ---
+  duration_ms: 0.763249
+  type: 'test'
+  ...
+# Subtest: remote deletion wins even when a device has an unsent edit
+ok 137 - remote deletion wins even when a device has an unsent edit
+  ---
+  duration_ms: 3.939989
+  type: 'test'
+  ...
+# Subtest: only explicitly created unsent accounts survive an empty remote query
+ok 138 - only explicitly created unsent accounts survive an empty remote query
+  ---
+  duration_ms: 0.365791
+  type: 'test'
+  ...
+# Subtest: local changes do not replace another devices new fields
+ok 139 - local changes do not replace another devices new fields
+  ---
+  duration_ms: 0.400002
+  type: 'test'
+  ...
+# Subtest: a stale release cannot leave a new occupant on an available desk
+ok 140 - a stale release cannot leave a new occupant on an available desk
+  ---
+  duration_ms: 0.299561
+  type: 'test'
+  ...
+# Subtest: two students reserving the same desk get only one successful reservation
+ok 141 - two students reserving the same desk get only one successful reservation
+  ---
+  duration_ms: 24.256736
+  type: 'test'
+  ...
+# Subtest: same user cannot reserve two different desks simultaneously
+ok 142 - same user cannot reserve two different desks simultaneously
+  ---
+  duration_ms: 1.199635
+  type: 'test'
+  ...
+# Subtest: same device with different accounts cannot reserve two desks simultaneously
+ok 143 - same device with different accounts cannot reserve two desks simultaneously
+  ---
+  duration_ms: 1.443162
+  type: 'test'
+  ...
+# Subtest: QR claim validates reservation and writes user/desk together
+ok 144 - QR claim validates reservation and writes user/desk together
+  ---
+  duration_ms: 1.293136
+  type: 'test'
+  ...
+# Subtest: break actions are verified and persisted with the desk and student together
+ok 145 - break actions are verified and persisted with the desk and student together
+  ---
+  duration_ms: 2.606593
+  type: 'test'
+  ...
+# Subtest: daily student limits reset on the server before a new break is started
+ok 146 - daily student limits reset on the server before a new break is started
+  ---
+  duration_ms: 0.936609
+  type: 'test'
+  ...
+# Subtest: late QR return cannot bypass automatic expiry or create a penalty
+ok 147 - late QR return cannot bypass automatic expiry or create a penalty
+  ---
+  duration_ms: 0.569988
+  type: 'test'
+  ...
+# Subtest: student report and presence verification are transactional and scoped to authenticated students
+ok 148 - student report and presence verification are transactional and scoped to authenticated students
+  ---
+  duration_ms: 1.24877
+  type: 'test'
+  ...
+# Subtest: a report cannot be bypassed by late QR or leaving
+ok 149 - a report cannot be bypassed by late QR or leaving
+  ---
+  duration_ms: 1.148929
+  type: 'test'
+  ...
+# Subtest: leaving after break expiry is voluntary and receives no violation
+ok 150 - leaving after break expiry is voluntary and receives no violation
+  ---
+  duration_ms: 0.499101
+  type: 'test'
+  ...
+# Subtest: student leave applies the server controlled cooldown
+ok 151 - student leave applies the server controlled cooldown
+  ---
+  duration_ms: 0.545971
+  type: 'test'
+  ...
+# Subtest: a reservation past its deadline cannot be claimed
+ok 152 - a reservation past its deadline cannot be claimed
+  ---
+  duration_ms: 0.645853
+  type: 'test'
+  ...
+# Subtest: administrator assignment racing a student reservation preserves one owner
+ok 153 - administrator assignment racing a student reservation preserves one owner
+  ---
+  duration_ms: 1.325595
+  type: 'test'
+  ...
+# Subtest: break timeout never penalizes, report timeout is idempotent
+ok 154 - break timeout never penalizes, report timeout is idempotent
+  ---
+  duration_ms: 4.895267
+  type: 'test'
+  ...
+# Subtest: an already verified report does not produce a new penalty
+ok 155 - an already verified report does not produce a new penalty
+  ---
+  duration_ms: 0.267633
+  type: 'test'
+  ...
+# Subtest: user deletion writes a shared tombstone and clears active and reserved desks
+ok 156 - user deletion writes a shared tombstone and clears active and reserved desks
+  ---
+  duration_ms: 0.707145
+  type: 'test'
+  ...
+# Subtest: a deleted account cannot reserve even if an old client has recreated its document
+ok 157 - a deleted account cannot reserve even if an old client has recreated its document
+  ---
+  duration_ms: 0.3457
+  type: 'test'
+  ...
+# Subtest: the application persistence function does not recreate a deleted user from stale state
+ok 158 - the application persistence function does not recreate a deleted user from stale state
+  ---
+  duration_ms: 7.250111
+  type: 'test'
+  ...
+# Subtest: session restoration does not expire at midnight or closing time
+ok 159 - session restoration does not expire at midnight or closing time
+  ---
+  duration_ms: 0.140522
+  type: 'test'
+  ...
+# Subtest: bulk requests respect concurrency and preserve failures
+ok 160 - bulk requests respect concurrency and preserve failures
+  ---
+  duration_ms: 0.302715
+  type: 'test'
+  ...
+# Subtest: replayed audit records never create additional writes
+ok 161 - replayed audit records never create additional writes
+  ---
+  duration_ms: 4.785873
+  type: 'test'
+  ...
+# Subtest: feedback stays pending offline and is confirmed only after retry
+ok 162 - feedback stays pending offline and is confirmed only after retry
+  ---
+  duration_ms: 4.014392
+  type: 'test'
+  ...
+# Subtest: shared deletion markers prevent replayed log resurrection
+ok 163 - shared deletion markers prevent replayed log resurrection
+  ---
+  duration_ms: 4.396787
+  type: 'test'
+  ...
+# Subtest: personal message replay cannot replace a newer message
+ok 164 - personal message replay cannot replace a newer message
+  ---
+  duration_ms: 4.235564
+  type: 'test'
+  ...
+# Subtest: a voluntary 30-minute cooldown applies only to the last released desk
+ok 165 - a voluntary 30-minute cooldown applies only to the last released desk
+  ---
+  duration_ms: 0.964351
+  type: 'test'
+  ...
+# Subtest: an admin assignment does not erase restriction and is not reversed by a normal break
+ok 166 - an admin assignment does not erase restriction and is not reversed by a normal break
+  ---
+  duration_ms: 0.745642
+  type: 'test'
+  ...
+# Subtest: expired break cannot be converted into a report to bypass automatic release
+ok 167 - expired break cannot be converted into a report to bypass automatic release
+  ---
+  duration_ms: 0.423377
+  type: 'test'
+  ...
+# Subtest: a report unresolved after 22:00 is cleared without a late penalty
+ok 168 - a report unresolved after 22:00 is cleared without a late penalty
+  ---
+  duration_ms: 0.579091
+  type: 'test'
+  ...
+# Subtest: retrying an already-committed administrator assignment leaves the same occupant
+ok 169 - retrying an already-committed administrator assignment leaves the same occupant
+  ---
+  duration_ms: 0.53836
+  type: 'test'
+  ...
+# Subtest: next-day stale leave clears only the old user link, preserving a new occupant
+ok 170 - next-day stale leave clears only the old user link, preserving a new occupant
+  ---
+  duration_ms: 0.884701
+  type: 'test'
+  ...
+# Subtest: old desk no longer exists: leave removes only the obsolete profile reference
+ok 171 - old desk no longer exists: leave removes only the obsolete profile reference
+  ---
+  duration_ms: 0.501795
+  type: 'test'
+  ...
+# Subtest: stale user link does not prevent a new day reservation on a different desk
+ok 172 - stale user link does not prevent a new day reservation on a different desk
+  ---
+  duration_ms: 0.731822
+  type: 'test'
+  ...
+# Subtest: a genuinely active session in another seat is never silently cleared
+ok 173 - a genuinely active session in another seat is never silently cleared
+  ---
+  duration_ms: 0.821416
+  type: 'test'
+  ...
+# Subtest: when the user owns a desk but the profile was cleared at rollover, leave still works
+ok 174 - when the user owns a desk but the profile was cleared at rollover, leave still works
+  ---
+  duration_ms: 0.454575
+  type: 'test'
+  ...
+# Subtest: guest can leave while the seat owner and their ongoing session stay untouched
+ok 175 - guest can leave while the seat owner and their ongoing session stay untouched
+  ---
+  duration_ms: 0.574695
+  type: 'test'
+  ...
+# Subtest: owner exit promotes existing guest without resetting their ongoing login
+ok 176 - owner exit promotes existing guest without resetting their ongoing login
+  ---
+  duration_ms: 0.53162
+  type: 'test'
+  ...
+# Subtest: attempting to leave an old seat never removes a newly acquired live seat
+ok 177 - attempting to leave an old seat never removes a newly acquired live seat
+  ---
+  duration_ms: 0.43218
+  type: 'test'
+  ...
+# Subtest: cleanup of an orphan older owned desk preserves a newer active seat and its timer
+ok 178 - cleanup of an orphan older owned desk preserves a newer active seat and its timer
+  ---
+  duration_ms: 0.600584
+  type: 'test'
+  ...
+# node:internal/modules/package_json_reader:256
+#   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#         ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'sucrase' imported from /mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/ui.test.js
+#     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:256:9)
+#     at packageResolve (node:internal/modules/esm/resolve:768:81)
+#     at moduleResolve (node:internal/modules/esm/resolve:854:18)
+#     at defaultResolve (node:internal/modules/esm/resolve:984:11)
+#     at ModuleLoader.defaultResolve (node:internal/modules/esm/loader:780:12)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:704:25)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:687:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:305:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:137:49) {
+#   code: 'ERR_MODULE_NOT_FOUND'
+# }
+# Node.js v22.16.0
+# Subtest: tests/ui.test.js
+not ok 30 - tests/ui.test.js
+  ---
+  duration_ms: 43.22236
+  type: 'test'
+  location: '/mnt/data/work/kutuphaneprogram-sar-camgm_01-main/tests/ui.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: single/bulk approval patches only permission fields and preserves credentials and sessions
+ok 180 - single/bulk approval patches only permission fields and preserves credentials and sessions
+  ---
+  duration_ms: 3.562241
+  type: 'test'
+  ...
+# Subtest: missing/deleted users reject entire batch rather than re-creating accounts
+ok 181 - missing/deleted users reject entire batch rather than re-creating accounts
+  ---
+  duration_ms: 1.686839
+  type: 'test'
+  ...
+# Subtest: closed library refuses reserve but accepts authenticated penalty-free leave
+ok 182 - closed library refuses reserve but accepts authenticated penalty-free leave
+  ---
+  duration_ms: 0.733204
+  type: 'test'
+  ...
+# Subtest: 22:00 mobile leave clears only desk link without creating a 30-minute waiting penalty
+ok 183 - 22:00 mobile leave clears only desk link without creating a 30-minute waiting penalty
+  ---
+  duration_ms: 19.480328
+  type: 'test'
+  ...
+# Subtest: mobile data response loss retries leave only, returning server-confirmed state
+ok 184 - mobile data response loss retries leave only, returning server-confirmed state
+  ---
+  duration_ms: 0.716739
+  type: 'test'
+  ...
+# Subtest: no false success and no automatic retry on conflict; 401 refreshes identity token
+ok 185 - no false success and no automatic retry on conflict; 401 refreshes identity token
+  ---
+  duration_ms: 0.527964
+  type: 'test'
+  ...
+# Subtest: Istanbul closing uses 19:00 UTC and not the phone timezone
+ok 186 - Istanbul closing uses 19:00 UTC and not the phone timezone
+  ---
+  duration_ms: 1.251754
+  type: 'test'
+  ...
+# Subtest: partial approval response cannot replace a real GM code, PIN, desk or strike count
+ok 187 - partial approval response cannot replace a real GM code, PIN, desk or strike count
+  ---
+  duration_ms: 11.235701
+  type: 'test'
+  ...
+# Subtest: Vercel Hobby has 12 or fewer API entry points
+ok 188 - Vercel Hobby has 12 or fewer API entry points
+  ---
+  duration_ms: 1.178744
+  type: 'test'
+  ...
+# Subtest: public /api/version URL is preserved with rewrite
+ok 189 - public /api/version URL is preserved with rewrite
+  ---
+  duration_ms: 2.162019
+  type: 'test'
+  ...
+# Subtest: student break timer server-time response remains unchanged
+ok 190 - student break timer server-time response remains unchanged
+  ---
+  duration_ms: 0.198799
+  type: 'test'
+  ...
+1..190
+# tests 190
+# suites 0
+# pass 181
+# fail 9
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 896.86619
