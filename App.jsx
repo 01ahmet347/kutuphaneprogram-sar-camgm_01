@@ -8359,8 +8359,8 @@ function MainApp() {
               {studentRestricted && <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl"><b>Hesabınız kısıtlı.</b> Masa seçimi, boş masa ihbarı ve dilek / şikayet kapalıdır. {myUserObj?.formInfoRestrictionReason || myUserObj?.restrictionReason} Kütüphane sorumlusu gerekli kontrollerden sonra kısıtı kaldırabilir.<button onClick={refreshStudentProfile} className="block mt-2 px-3 py-2 bg-white border border-amber-300 rounded-lg font-bold">Hesap Durumunu Yenile</button></div>}
               {!studentRestricted && studentDeskWait > 0 && <div className="p-4 bg-blue-50 border border-blue-200 text-blue-900 rounded-2xl"><b>Yalnızca Masa {myUserObj?.deskReclaimDeskId} için kalan bekleme: {formatTime(studentDeskWait)}</b><p>Diğer uygun masaları hemen seçebilirsiniz. Yönetici istisna uygulayabilir.</p></div>}
               {registrationResult && myUserObj?.pendingApproval && <div className="p-4 bg-white border rounded-2xl space-y-2"><p><b>GM özel kodunu yazmayı unutmayın:</b> {myUserObj.specialCode}</p><button disabled={registrationRedirectBusy} onClick={openRegistrationGoogleForm} className="p-3 bg-green-600 text-white rounded-xl">Kayıt formunu aç</button></div>}
-              <StudentActivityWidget key={myUserObj?.id||'none'} auth={auth} user={myUserObj} desk={myDesk} now={now+serverTimeOffsetMs}/>
-              <FeedbackHistory key={myUserObj?.id||'none'} auth={auth} userId={myUserObj?.id}/>
+              <StudentActivityWidget key={`activity-${myUserObj?.id||'none'}`} auth={auth} user={myUserObj} desk={myDesk} now={now+serverTimeOffsetMs}/>
+              <FeedbackHistory key={`feedback-${myUserObj?.id||'none'}`} auth={auth} userId={myUserObj?.id}/>
               <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden relative">
                 <div className={`h-2 w-full ${!myDesk ? 'bg-slate-300' : myIsOnBreak ? 'bg-yellow-400' : myIsReported ? 'bg-red-500' : 'bg-green-500'}`} />
                 
