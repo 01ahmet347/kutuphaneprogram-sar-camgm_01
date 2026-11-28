@@ -24,7 +24,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
       const uid = await authenticateStudent(req);
       if (!uid) return res.status(401).json({ ok: false, error: 'unauthenticated' });
 
-      const { action, deskId, deviceId, qrCode, type, secondType, targetUserId, requestId } = req.body || {};
+      const { action, deskId, deviceId, qrCode, type, secondType, targetUserId, requestId, closingOnly, expectedDeadline } = req.body || {};
       if (!['reserve', 'claim', 'cancel', 'expire', 'break-start', 'break-end', 'break-repair', 'report', 'verify', 'leave'].includes(action) ||
           !Number.isInteger(Number(deskId)) || Number(deskId) < 1 || Number(deskId) > 35 ||
           ['reserve', 'claim'].includes(action) &&
@@ -43,6 +43,10 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
         await autoReleaseBreak(Number(deskId));
       }
       const actions = await createActions();
+      // Tarayıcıdaki eski ayar/saat, açık kütüphanede otomatik iptal veya bırakma yapamaz.
+      if (closingOnly === true && ['cancel', 'leave'].includes(action) && !actions.closedNow?.()) {
+        return res.status(200).json({ ok: true, result: null });
+      }
       // Kapanıştan sonra istekler ceza üretemez; cron masa oturumlarını cezasız kapatır.
       if (actions.closedNow?.()) {
         if (action === 'expire') return res.status(200).json({ ok: true, result: null });
@@ -60,6 +64,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
             leave: 'leaveDesk'
           }[action] || action]({
             ...input,
+            ...(action === 'cancel' && closingOnly === true ? { closingOnly: true, expectedDeadline } : {}),
             ...(action === 'leave' && actions.closedNow?.() ? { penaltyFree: true } : {}),
             ...(action === 'reserve' || action === 'claim' ? { deviceId } : {}),
             ...(action === 'claim' || action === 'break-end' || action === 'verify' ? { qrCode } : {}),

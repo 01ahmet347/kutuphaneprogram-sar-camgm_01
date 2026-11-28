@@ -58,7 +58,8 @@ import { mergePendingRows, nonConflictingPatch, atomicFieldPatch, changedFields,
 import { preventClosedHoursSessionWrites } from './src/session-write-guard.js';
 import { withoutSessionWrites, withoutAccountApprovalWrites, isDeskOwnedByUser, safeBreakCountdown } from './src/authoritative-session.js';
 import { requestStudentDesk } from './src/desk-request.js';
-import { isIstanbulAfterClose } from './src/closing-visibility.js';
+import { isIstanbulAfterClose, lastConfiguredClosingAt } from './src/closing-visibility.js';
+import { reservationSelection } from './src/reservation-clock.js';
 import { mergeAccountApproval } from './src/approval-merge.js';
 import { violationPolicyPatch, countRecentUnpardonedViolations } from './src/restriction-policy.js';
 import { allowedBreakCount, allowedBreakDuration, isHourlyBreakAvailable, istanbulDayKey } from './src/break-policy.js';
@@ -178,14 +179,7 @@ const updatedBreakAllowance = (user, before, after) => {
   return next;
 };
 
-const getLastClosingAt = (closeTime, at = Date.now()) => {
-  const match = /^(\d{2}):(\d{2})$/.exec(String(closeTime || ''));
-  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return 0;
-  const closing = new Date(at);
-  closing.setHours(Number(match[1]), Number(match[2]), 0, 0);
-  if (closing.getTime() > at) closing.setDate(closing.getDate() - 1);
-  return closing.getTime();
-};
+const getLastClosingAt = (closeTime, at = Date.now()) => lastConfiguredClosingAt(at, closeTime);
 const hasSessionBeforeClosing = (desk, cutoff) => {
   if (!desk || !cutoff) return false;
   const timestamps = [];
@@ -698,7 +692,7 @@ const ScannerModal = ({ isOpen, onClose, title, onScan, autoSubmit = false }) =>
 
 // Eski sabit KrokiMap kaldırıldı; tek aktif kroki DynamicKrokiMap üzerinden çalışır.
 
-const DynamicKrokiMap = ({ desks, layoutElements, onDeskClick, myDeskId, isPublic = false, isAdmin = false, area = 'all' }) => {
+const DynamicKrokiMap = ({ desks, layoutElements, onDeskClick, myDeskId, isPublic = false, isAdmin = false, area = 'all', at = Date.now() }) => {
   const getDesk = (id) => desks.find((d) => Number(d.id) === Number(id));
 
   // Editörde kaydedilen tek kroki içinde Ana Salon (1-44) ve Ana Salon (45-56)
@@ -737,7 +731,7 @@ const DynamicKrokiMap = ({ desks, layoutElements, onDeskClick, myDeskId, isPubli
                   let statusClasses = 'bg-slate-200 text-slate-400 border-slate-300 opacity-60';
                   if (desk) {
                       const isMyDesk = desk.id === myDeskId;
-                      const isReserved = !!(desk.pendingOccupant && Number(desk.pendingDeskDeadline || 0) > Date.now());
+                      const isReserved = !!(desk.pendingOccupant && Number(desk.pendingDeskDeadline || 0) > at);
                       if (isMyDesk && !isActivityPhase(desk)) statusClasses = 'bg-blue-600 text-white border-blue-700 shadow-lg ring-2 ring-blue-300 z-10 scale-110';
                       else if (isReserved) statusClasses = 'bg-purple-500 text-white border-purple-700 shadow-md';
                       else if (desk.status === 'available') statusClasses = 'bg-white text-slate-700 hover:bg-slate-50 border-slate-400';
@@ -756,9 +750,9 @@ const DynamicKrokiMap = ({ desks, layoutElements, onDeskClick, myDeskId, isPubli
                       >
                         {el.chair && <span aria-hidden="true" style={{position:'absolute',background:'#334155',borderRadius:8,width:['left','right'].includes(el.chair)?20:42,height:['left','right'].includes(el.chair)?42:20,...(el.chair==='left'?{left:-22,top:'22%'}:el.chair==='right'?{right:-22,top:'22%'}:el.chair==='top'?{top:-22,left:'32%'}:{bottom:-22,left:'32%'})}}/>}
                         <span className="text-base sm:text-lg leading-none">{el.deskId}</span>
-                        {desk && (isPublic || (desk.pendingOccupant && Number(desk.pendingDeskDeadline || 0) > Date.now())) && (
+                        {desk && (isPublic || (desk.pendingOccupant && Number(desk.pendingDeskDeadline || 0) > at)) && (
                             <span className="text-[9px] uppercase opacity-90 mt-0.5 leading-none tracking-tighter">
-                                {(desk.pendingOccupant && Number(desk.pendingDeskDeadline || 0) > Date.now()) ? 'REZERVE' : desk.status === 'available' ? 'BOŞ' : desk.status === 'occupied' ? 'DOLU' : desk.status === 'on_break' ? (isActivityPhase(desk) ? 'FAALİYETTE' : 'MOLA') : desk.status === 'reported' ? 'KONTROL' : 'KAPALI'}
+                                {(desk.pendingOccupant && Number(desk.pendingDeskDeadline || 0) > at) ? 'REZERVE' : desk.status === 'available' ? 'BOŞ' : desk.status === 'occupied' ? 'DOLU' : desk.status === 'on_break' ? (isActivityPhase(desk) ? 'FAALİYETTE' : 'MOLA') : desk.status === 'reported' ? 'KONTROL' : 'KAPALI'}
                             </span>
                         )}
                       </button>
@@ -1192,7 +1186,7 @@ function MainApp() {
       const user = (Array.isArray(users) ? users : []).find(u => u.id === saved?.userId);
       if (sessionCanRestore(saved, user)) {
         setCurrentUser(user);
-        const pending = Number(user.pendingDeskDeadline || 0) > Date.now();
+        const pending = Number(user.pendingDeskDeadline || 0) > Date.now() + serverTimeOffsetMs;
         setSelectedDeskId(pending ? user.pendingDeskId : null);
         setDeskSelectionDeadline(pending ? user.pendingDeskDeadline : null);
         setView('student_dash');
@@ -1602,18 +1596,7 @@ function MainApp() {
 
   const checkLibraryOpen = () => {
       if (!settings.openTime || !settings.closeTime) return true;
-      const d = new Date();
-      const currentTimeMin = d.getHours() * 60 + d.getMinutes();
-      const [openH, openM] = settings.openTime.split(':').map(Number);
-      const openTimeMin = openH * 60 + openM;
-      const [closeH, closeM] = settings.closeTime.split(':').map(Number);
-      const closeTimeMin = closeH * 60 + closeM;
-
-      if (openTimeMin < closeTimeMin) {
-          return currentTimeMin >= openTimeMin && currentTimeMin < closeTimeMin;
-      } else {
-          return currentTimeMin >= openTimeMin || currentTimeMin < closeTimeMin;
-      }
+      return !isIstanbulAfterClose(Date.now() + serverTimeOffsetMs, settings.closeTime, settings.openTime);
   };
 
   useEffect(() => {
@@ -2589,8 +2572,8 @@ function MainApp() {
   const studentCloseSyncRef = useRef({ busy: false, lastAttempt: 0, key: '' });
   useEffect(() => {
     if (!db || !fbUser || !currentUser?.id || fbUser.uid !== currentUser.id ||
-        !serverClockVerified || !navigator.onLine ||
-        !isIstanbulAfterClose(now + serverTimeOffsetMs, settings.closeTime)) return;
+        !serverClockVerified || !navigator.onLine || !granularLoadedRef.current.settings ||
+        !isIstanbulAfterClose(now + serverTimeOffsetMs, settings.closeTime, settings.openTime)) return;
     const deskId = Number(currentUser.activeDeskId || currentUser.pendingDeskId);
     if (!Number.isInteger(deskId) || deskId < 1 || deskId > 35) return;
     const action = currentUser.activeDeskId ? 'leave' : 'cancel';
@@ -2600,7 +2583,8 @@ function MainApp() {
     guard.busy = true; guard.key = key; guard.lastAttempt = Date.now();
     (async () => {
       try {
-        const result = await runStudentDeskAction(action, { deskId });
+        const result = await runStudentDeskAction(action, { deskId, closingOnly: true,
+          ...(action === 'cancel' ? { expectedDeadline: Number(currentUser.pendingDeskDeadline || 0) } : {}) });
         if (result) {
           applyCloudRows(result);
           if (!result.user?.activeDeskId && !result.user?.pendingDeskId) {
@@ -2616,7 +2600,7 @@ function MainApp() {
       } finally { guard.busy = false; }
     })();
   }, [currentUser?.id, currentUser?.activeDeskId, currentUser?.pendingDeskId,
-      fbUser?.uid, serverClockVerified, serverTimeOffsetMs, Math.floor(now / 5000)]);
+      fbUser?.uid, serverClockVerified, serverTimeOffsetMs, settings.openTime, settings.closeTime, Math.floor(now / 5000)]);
 
   // Veri kapsamı sayfaya değil doğrulanmış yönetici oturumuna bağlıdır.
   const adminDataMode = adminAuthorized;
@@ -3794,10 +3778,16 @@ function MainApp() {
   const closingRecoveryBusyRef = useRef(false);
   const recoverPreviousClosing = async () => {
     if (!isDataLoaded || (db && (!adminAuthorized || !fbUser || !navigator.onLine)) || closingRecoveryBusyRef.current) return;
-    if (db && (!granularLoadedRef.current.desks || !granularLoadedRef.current.users || !granularLoadedRef.current.settings)) return;
-    const cutoff = getLastClosingAt(settingsRef.current.closeTime);
+    if (db && (!serverClockVerified || !granularLoadedRef.current.desks || !granularLoadedRef.current.users || !granularLoadedRef.current.settings)) return;
+    const at = Date.now() + serverTimeOffsetMs;
+    const config = settingsRef.current;
+    if (config.openTime === config.closeTime) return;
+    const cutoff = getLastClosingAt(config.closeTime, at);
     if (!cutoff) return;
-    const candidates = desksRef.current.filter(d => hasSessionBeforeClosing(d, cutoff));
+    const shouldRecover = d => hasSessionBeforeClosing(d, cutoff) &&
+      !(d.pendingOccupant && Number(d.pendingDeskDeadline) > at &&
+        !isIstanbulAfterClose(at, config.closeTime, config.openTime));
+    const candidates = desksRef.current.filter(shouldRecover);
     if (!candidates.length) return;
     closingRecoveryBusyRef.current = true;
     try {
@@ -3806,7 +3796,7 @@ function MainApp() {
           const deskRef = db ? getLiveDoc('sgmDesks', candidate.id) : null;
           const snap = tx ? await tx.get(deskRef) : null;
           const desk = tx ? (snap.exists() ? { ...snap.data(), id: candidate.id } : null) : desksRef.current.find(d => d.id === candidate.id);
-          if (!desk || !hasSessionBeforeClosing(desk, cutoff)) return null;
+          if (!desk || !shouldRecover(desk)) return null;
           const ids = [...new Set([desk.occupant, desk.guestOccupant, desk.pendingOccupant].filter(Boolean))];
           const related = [];
           for (const id of ids) {
@@ -3857,7 +3847,7 @@ function MainApp() {
     window.addEventListener('online', recover);
     document.addEventListener('visibilitychange', resume);
     return () => { clearInterval(timer); window.removeEventListener('online', recover); document.removeEventListener('visibilitychange', resume); };
-  }, [isDataLoaded, adminAuthorized, fbUser, settings.closeTime, desks]);
+  }, [isDataLoaded, adminAuthorized, fbUser, settings.openTime, settings.closeTime, serverClockVerified, serverTimeOffsetMs, desks]);
 
   const runFullDayCleanup = ({ source = 'manual', cleanupTime = Date.now(), dayKey = getLocalDayKey(), dayLabel = new Date().toDateString(), writeAutoCloseMarker = false } = {}) => {
     const beforeDesks = Array.isArray(desksRef.current) ? desksRef.current : [];
@@ -4054,7 +4044,12 @@ function MainApp() {
       const userId = result.user?.id;
       if (result.mode === 'reservation') {
         addLog('MASA_REZERVASYON_SURE_DOLDU', `Masa ${deskId} için 5 dakikalık QR rezervasyonu sona erdi.`, deskId, userId, false, null, { eventId: result.eventId });
-        if (currentUser?.id === userId && Number(selectedDeskId) === Number(deskId)) { setSelectedDeskId(null); setDeskSelectionDeadline(null); }
+        if (currentUser?.id === userId && Number(selectedDeskId) === Number(deskId)) {
+          pendingReservationGuardRef.current = null;
+          setSelectedDeskId(null); setDeskSelectionDeadline(null);
+          setScannerConfig({isOpen: false, mode: null, title: ''});
+          showMessage('Süre Doldu', `Masa ${deskId} için 5 dakikalık QR okutma süreniz doldu.`, 'warning');
+        }
       } else {
         addLog('IHLAL', `Masa ${deskId} ${result.mode === 'break_timeout' ? 'mola süresi aşıldığı' : 'ihbar QR ile doğrulanmadığı'} için boşaltıldı. Toplam ihlal: ${result.user?.strikes || 0}`, deskId, userId, false, null, { eventId: result.eventId });
         if (currentUser?.id === userId) {
@@ -4314,7 +4309,7 @@ function MainApp() {
 
       const newDesks = currentDesks.map(desk => {
         if (db && fbUser && (
-          desk.pendingOccupant && Number(desk.pendingDeskDeadline) > 0 && currentTime >= Number(desk.pendingDeskDeadline) ||
+          desk.pendingOccupant && serverClockVerified && Number(desk.pendingDeskDeadline) > 0 && currentTime + serverTimeOffsetMs >= Number(desk.pendingDeskDeadline) ||
           desk.status === 'reported' && Number(desk.reportEndTime) > 0 && currentTime >= Number(desk.reportEndTime)
         )) {
           settleCloudExpiry(desk.id);
@@ -4322,7 +4317,7 @@ function MainApp() {
         }
 
         // 5 dakikalık QR rezervasyonu dolduysa masa/konuk kontenjanını yeniden seçilebilir yap.
-        if (desk.pendingOccupant && desk.pendingDeskDeadline && currentTime >= Number(desk.pendingDeskDeadline)) {
+        if (!db && desk.pendingOccupant && desk.pendingDeskDeadline && currentTime >= Number(desk.pendingDeskDeadline)) {
           desksChanged = true;
           expiredDeskReservations.push({ deskId: desk.id, userId: desk.pendingOccupant, role: desk.pendingDeskRole || 'owner' });
           return { ...desk, pendingOccupant: null, pendingDeskRole: null, pendingDeskDeadline: null };
@@ -4503,14 +4498,14 @@ function MainApp() {
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [settings.strikeLimit, settings.openTime, settings.closeTime, settings.shortBreakCount, settings.longBreakCount, currentUser, isDataLoaded, adminAuthorized]);
+  }, [settings.strikeLimit, settings.openTime, settings.closeTime, settings.shortBreakCount, settings.longBreakCount, currentUser, isDataLoaded, adminAuthorized, serverClockVerified, serverTimeOffsetMs]);
 
   // AYNI CİHAZ = TEK MASA KURALI
   // Aynı tarayıcı/cihaz kimliği üzerinden başka bir kullanıcı adına aktif masa
   // veya süresi devam eden 5 dakikalık masa rezervasyonu varsa yeni masa seçilemez.
   const getDeviceDeskLock = (excludeUserId = null) => {
     const safeUsers = Array.isArray(usersRef.current) ? usersRef.current : [];
-    const currentTime = Date.now();
+    const currentTime = Date.now() + serverTimeOffsetMs;
 
     const ownedDesk = (desksRef.current || []).find(d => d.ownerDeviceId === deviceId && d.occupant && d.occupant !== excludeUserId);
     if (ownedDesk) return { id: ownedDesk.occupant, activeDeskId: ownedDesk.id, name: safeUsers.find(u => u.id === ownedDesk.occupant)?.name };
@@ -4536,7 +4531,7 @@ function MainApp() {
   // oluşabilecek ikinci rezervasyon açığını kapatır.
   const getOwnPendingDeskLock = (userId, attemptedDeskId = null) => {
     const safeUsers = Array.isArray(usersRef.current) ? usersRef.current : [];
-    const currentTime = Date.now();
+    const currentTime = Date.now() + serverTimeOffsetMs;
     const user = safeUsers.find(u => u && u.id === userId);
     if (!user) return null;
 
@@ -4590,7 +4585,7 @@ function MainApp() {
     const safeUsers = Array.isArray(usersRef.current) ? usersRef.current : [];
     const reservationOwner = desk.pendingOccupant ? safeUsers.find(u => u.id === desk.pendingOccupant) : null;
     const reservationDeadline = Number(desk.pendingDeskDeadline || 0);
-    const reservationActive = !!(desk.pendingOccupant && reservationDeadline > Date.now() && reservationOwner &&
+    const reservationActive = !!(desk.pendingOccupant && reservationDeadline > Date.now() + serverTimeOffsetMs && reservationOwner &&
       Number(reservationOwner.pendingDeskId) === deskId &&
       Number(reservationOwner.pendingDeskDeadline || 0) === reservationDeadline);
 
@@ -4654,7 +4649,13 @@ function MainApp() {
       if (deskActionInFlightRef.current) return;
       deskActionInFlightRef.current = true;
       try {
+        const sentAt = Date.now();
         reserved = await runStudentDeskAction('reserve', { deskId, deviceId });
+        if (!serverClockVerified && Number.isFinite(reserved?.at) && reserved.at > 0) {
+          // Rezervasyonun sunucu zamanı, cihaz saati yanlış olsa da sayacı doğrular.
+          setServerTimeOffsetMs(reserved.at - (sentAt + Date.now()) / 2);
+          setServerClockVerified(true);
+        }
         applyCloudRows(reserved);
       }
       catch (error) { handleFirestoreQuotaError(error); return showMessage('Masa Seçilemedi', error.message, 'warning'); }
@@ -4735,6 +4736,12 @@ function MainApp() {
 
   useEffect(() => {
     if (!currentUser || !selectedDeskId || !deskSelectionDeadline || deskCancellationRef.current) return;
+    if (db) {
+      if (!serverClockVerified || now + serverTimeOffsetMs < deskSelectionDeadline) return;
+      // Sunucu gerçek süreyi doğrulamadan hiçbir rezervasyon iptal edilmez.
+      settleCloudExpiry(selectedDeskId);
+      return;
+    }
     if (now < deskSelectionDeadline) return;
 
     const expiredDeskId = selectedDeskId;
@@ -4751,7 +4758,25 @@ function MainApp() {
     addLog('MASA_REZERVASYON_IPTAL', `Masa ${expiredDeskId} rezervasyonu 5 dakikalık süre dolduğu için otomatik iptal edildi; öğrenci QR doğrulaması yapmadı.`, expiredDeskId, currentUser.id);
     setScannerConfig({ isOpen: false, mode: null, title: '' });
     showMessage("Süre Doldu", `Masa ${expiredDeskId} için 5 dakikalık QR okutma süreniz doldu. Lütfen yeniden masa seçin.`, "warning");
-  }, [now, currentUser?.id, selectedDeskId, deskSelectionDeadline]);
+  }, [now, currentUser?.id, selectedDeskId, deskSelectionDeadline, serverClockVerified, serverTimeOffsetMs]);
+
+  // Sunucuda kayıtlı rezervasyonu sayfa yenilemesi veya gecikmiş snapshot sonrasında tekrar göster.
+  useEffect(() => {
+    if (!db || !currentUser?.id || !isDataLoaded || !serverClockVerified ||
+        deskActionInFlightRef.current || deskCancellationRef.current) return;
+    const user = users.find(u => u.id === currentUser.id);
+    const pending = reservationSelection(user, desks, now + serverTimeOffsetMs);
+    if (pending && !user.activeDeskId) {
+      if (Number(selectedDeskId) !== pending.deskId) setSelectedDeskId(pending.deskId);
+      if (Number(deskSelectionDeadline) !== pending.deadline) setDeskSelectionDeadline(pending.deadline);
+    } else if (selectedDeskId && user && !user.pendingDeskId &&
+        !desks.some(d => Number(d.id) === Number(selectedDeskId) && d.pendingOccupant === user.id)) {
+      const guard = pendingReservationGuardRef.current;
+      if (guard?.userId === user.id && Date.now() - guard.createdAt < 10000) return;
+      pendingReservationGuardRef.current = null;
+      setSelectedDeskId(null); setDeskSelectionDeadline(null);
+    }
+  }, [now, currentUser?.id, users, desks, isDataLoaded, serverClockVerified, serverTimeOffsetMs, selectedDeskId, deskSelectionDeadline]);
 
   const prepareNewStudentRegistration = () => {
     if (registrationInFlightRef.current) return;
@@ -5007,7 +5032,7 @@ function MainApp() {
 
     setFbUser(credential.user);
     // Kısıtlı kullanıcı da giriş yapar; işlem yetkileri güncel hesap kaydıyla kontrol edilir.
-    const pendingIsValid = user.pendingDeskId && user.pendingDeskDeadline && Number(user.pendingDeskDeadline) > Date.now();
+    const pendingIsValid = user.pendingDeskId && user.pendingDeskDeadline && Number(user.pendingDeskDeadline) > Date.now() + serverTimeOffsetMs;
     const updatedUser = {
       ...user,
       deviceId: deviceId,
@@ -5103,25 +5128,26 @@ function MainApp() {
     const reservationUsers = Array.isArray(usersRef.current) ? usersRef.current : [];
     const reservationUser = reservationUsers.find(u => u.id === currentUser.id);
     const reservationGuard = pendingReservationGuardRef.current;
-    const reservationNow = Date.now();
+    const reservationNow = Date.now() + serverTimeOffsetMs;
+    const mayCheckReservation = deadline => Number(deadline) > 0 && (db || Number(deadline) > reservationNow);
 
     const deskReservationValid = !!(
       desk.pendingOccupant === currentUser.id &&
-      Number(desk.pendingDeskDeadline || 0) > reservationNow
+      mayCheckReservation(desk.pendingDeskDeadline)
     );
     const userReservationValid = !!(
       Number(reservationUser?.pendingDeskId || currentUser?.pendingDeskId || 0) === deskId &&
-      Number(reservationUser?.pendingDeskDeadline || currentUser?.pendingDeskDeadline || 0) > reservationNow
+      mayCheckReservation(reservationUser?.pendingDeskDeadline || currentUser?.pendingDeskDeadline)
     );
     const localReservationValid = !!(
       Number(selectedDeskId || 0) === deskId &&
-      Number(deskSelectionDeadline || 0) > reservationNow
+      mayCheckReservation(deskSelectionDeadline)
     );
     const guardReservationValid = !!(
       reservationGuard &&
       reservationGuard.userId === currentUser.id &&
       Number(reservationGuard.deskId) === deskId &&
-      Number(reservationGuard.deadline || 0) > reservationNow
+      mayCheckReservation(reservationGuard.deadline)
     );
 
     if (!(deskReservationValid || userReservationValid || localReservationValid || guardReservationValid)) {
@@ -5140,7 +5166,7 @@ function MainApp() {
       setScannerConfig({isOpen: false, mode: null});
       return showMessage("Önce Masa Seçin", "QR kod okutmadan önce öğrenci panelinden kullanacağınız masayı seçmelisiniz.", "warning");
     }
-    if (Date.now() > effectiveDeskSelectionDeadline) {
+    if (!db && reservationNow >= effectiveDeskSelectionDeadline) {
       setScannerConfig({isOpen: false, mode: null});
       cancelDeskSelection(`Masa ${effectiveSelectedDeskId} seçiminin 5 dakikalık QR süresi doldu.`);
       return showMessage("Süre Doldu", "5 dakikalık QR okutma süreniz doldu. Lütfen yeniden masa seçin.", "warning");
@@ -8027,6 +8053,7 @@ function MainApp() {
         <DynamicKrokiMap
           desks={Array.isArray(desks) ? desks : []}
           layoutElements={layoutElements}
+          at={now + serverTimeOffsetMs}
           myDeskId={myDeskId}
           isPublic={isPublic}
           isAdmin={isAdmin}
@@ -8036,7 +8063,7 @@ function MainApp() {
       );
     }
 
-    return <DynamicKrokiMap desks={Array.isArray(desks)?desks:[]} layoutElements={generateDefaultLayout()} myDeskId={myDeskId} isPublic={isPublic} isAdmin={isAdmin} area="main" onDeskClick={onDeskClick}/>;
+    return <DynamicKrokiMap at={now + serverTimeOffsetMs} desks={Array.isArray(desks)?desks:[]} layoutElements={generateDefaultLayout()} myDeskId={myDeskId} isPublic={isPublic} isAdmin={isAdmin} area="main" onDeskClick={onDeskClick}/>;
   };
 
   const renderView = () => {
@@ -8387,7 +8414,7 @@ function MainApp() {
                             >
                               <option value="">Masa seçiniz...</option>
                               {safeDesksList
-                                .filter(d => !(d.pendingOccupant && Number(d.pendingDeskDeadline || 0) > now))
+                                .filter(d => !(d.pendingOccupant && Number(d.pendingDeskDeadline || 0) > now + serverTimeOffsetMs))
                                 .filter(d => d.status === 'available' && !lostDeskToday(myUserObj, d.id) &&
                                   !(studentDeskWait > 0 && Number(myUserObj?.deskReclaimDeskId) === Number(d.id)))
                                 .sort((a,b) => a.id - b.id)
@@ -8411,7 +8438,7 @@ function MainApp() {
                             </div>
                             <div className="bg-white border border-blue-200 rounded-xl px-4 py-3">
                               <p className="text-xs font-bold text-slate-500">QR İçin Kalan Süre</p>
-                              <p className="font-mono text-2xl font-black text-blue-700">{formatTime(Math.max(0, deskSelectionDeadline - now))}</p>
+                              <p className="font-mono text-2xl font-black text-blue-700">{db && !serverClockVerified ? '—:—' : formatTime(Math.max(0, deskSelectionDeadline - (now + serverTimeOffsetMs)))}</p>
                             </div>
                           </div>
                           <p className="text-sm text-slate-600 text-left">Yalnızca <b>Masa {selectedDeskId}</b> üzerindeki QR kod kabul edilir. Farklı masa QR kodu okutulursa işlem yapılmaz.</p>

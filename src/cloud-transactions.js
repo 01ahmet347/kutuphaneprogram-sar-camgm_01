@@ -231,14 +231,12 @@ export function createCloudActions({
           pendingDeskDeadline: deadline
         };
       } else {
-        if (
-          desk.pendingOccupant !== userId ||
-          deadline <= now() ||
-          Number(user.pendingDeskId) !== Number(deskId)
-        ) {
-          throw new Error(
-            'Masa rezervasyonunuz sona ermiş. Masayı tekrar seçin.'
-          );
+        if (desk.pendingOccupant === userId && deadline > 0 && deadline <= now()) {
+          throw new Error('Masa rezervasyonunuz sona ermiş. Masayı tekrar seçin.');
+        }
+        if (desk.pendingOccupant !== userId || !Number.isFinite(deadline) || deadline <= 0 ||
+            Number(user.pendingDeskId) !== Number(deskId)) {
+          throw new Error('Masa rezervasyon kaydınız bulunamadı veya iptal edilmiş. Masayı tekrar seçin.');
         }
 
         nextDesk = {
@@ -279,7 +277,7 @@ export function createCloudActions({
         deadline: mode === 'reserve' ? deadline : null
       });
 
-      return { desk: nextDesk, user: nextUser, deadline };
+      return { desk: nextDesk, user: nextUser, deadline, at: now() };
     });
 
   return {

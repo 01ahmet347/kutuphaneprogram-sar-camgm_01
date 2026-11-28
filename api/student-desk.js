@@ -69,15 +69,20 @@ const handler = createStudentDeskHandler({
       ...actions,
       closedNow: () => outsideLibraryHours(Date.now(), settings.openTime || '07:00', settings.closeTime || '22:00'),
 
-      cancel: ({ userId, deskId }) =>
+      cancel: ({ userId, deskId, closingOnly = false, expectedDeadline }) =>
         firestore.runTransaction(async tx => {
           const userRef = ref('sgmUsers', userId);
           const deskRef = ref('sgmDesks', deskId);
 
-          const [userSnapshot, deskSnapshot] = await Promise.all([
+          const [userSnapshot, deskSnapshot, configSnapshot] = await Promise.all([
             tx.get(userRef),
-            tx.get(deskRef)
+            tx.get(deskRef),
+            ...(closingOnly ? [tx.get(ref('sgmConfig', 'settings'))] : [])
           ]);
+          if (closingOnly) {
+            const config = configSnapshot?.data() || {};
+            if (!outsideLibraryHours(Date.now(), config.openTime || '07:00', config.closeTime || '22:00')) return null;
+          }
 
           if (!userSnapshot.exists || !deskSnapshot.exists) {
             throw new Error('Rezervasyon bulunamadı.');
@@ -85,6 +90,9 @@ const handler = createStudentDeskHandler({
 
           const user = userSnapshot.data();
           const desk = deskSnapshot.data();
+          // Gecikmiş otomatik kapanış isteği daha yeni bir rezervasyonu iptal edemez.
+          if (closingOnly && (!Number(expectedDeadline) || Number(desk.pendingDeskDeadline) !== Number(expectedDeadline) ||
+              Number(user.pendingDeskDeadline) !== Number(expectedDeadline))) return null;
 
           if (
             desk.pendingOccupant !== userId ||

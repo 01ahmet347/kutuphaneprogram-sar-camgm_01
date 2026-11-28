@@ -1,10 +1,14 @@
-// İstanbul saatini ve yönetici panelinde belirlenen dinamik kapanış saatini esas al.
-export function isIstanbulAfterClose(at = Date.now(), closeTime = '22:00') {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  }).formatToParts(new Date(at));
-  const n = kind => Number(parts.find(part => part.type === kind)?.value || 0);
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(closeTime));
-  const closing = match ? Number(match[1]) * 60 + Number(match[2]) : 22 * 60;
-  return n('hour') * 60 + n('minute') >= closing;
+// Öğrenci ekranı ile sunucu aynı İstanbul çalışma saatlerini kullanır.
+import { outsideLibraryHours, istanbulClock, parseMinutes } from './closing-schedule.js';
+export function isIstanbulAfterClose(at = Date.now(), closeTime = '22:00', openTime = '07:00') {
+  return outsideLibraryHours(at, openTime, closeTime);
+}
+
+// Tarayıcının saat dilimine bağımlı değildir; İstanbul UTC+03:00.
+export function lastConfiguredClosingAt(at = Date.now(), closeTime = '22:00') {
+  const minute = parseMinutes(closeTime, -1);
+  if (minute < 0) return 0;
+  const { dayKey } = istanbulClock(at);
+  const closing = Date.parse(`${dayKey}T00:00:00+03:00`) + minute * 60000;
+  return at >= closing ? closing : closing - 86400000;
 }
