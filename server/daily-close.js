@@ -18,7 +18,7 @@ export function closingDesk(desk) {
     pendingOccupant: null, pendingDeskRole: null, pendingDeskDeadline: null,
     pendingDeviceId: null, breakEndTime: null, breakSessionId: null,
     breakStartedAt: null, breakType: null, breakOwnerId: null,
-    breakDurationMinutes: null, activityLifecycle:null, breakGraceMs:null, activityId:null, activityExtraType:null, reportIssuedAt: null,
+    breakDurationMinutes: null, activityId:null, activityExtraType:null, activityManaged:false, activityStartedAt:null, activityExtraMinutes:0, reportIssuedAt: null,
     reportEndTime: null, reportVerifiedAt: null
   };
 }

@@ -7,13 +7,13 @@ const baseUser = {
   name: 'Öğrenci', specialCode: '12345678', pin: '87654321',
   activeDeskId: 12, activeDeskRole: 'owner', strikes: 1,
   violationsResetDate: '2026-10-23', breaks: { short: 1, long: 2 },
-  lastBreakSession: { id: 'b-12', deskId: 12, type: 'short', endAt: NOW - 1_000, status: 'active' },
+  lastBreakSession: { id: 'b-12', deskId: 12, type: 'short', endAt: NOW - 11_000, status: 'active' },
   restrictedUntil: 0, pushTokens: ['unchanged-token'], deviceId: 'device-1'
 };
 const baseDesk = {
   id: 12, status: 'on_break', occupant: 'u1', ownerDeviceId: 'device-1',
   sessionStartTime: NOW - 2 * 60 * 60_000,
-  breakEndTime: NOW - 1_000, breakType: 'short',
+  breakEndTime: NOW - 11_000, breakType: 'short',
   breakSessionId: 'b-12', breakStartedAt: NOW - 15 * 60_000,
   breakOwnerId: 'u1', breakDurationMinutes: 15,
   qrCode: 'SGM-12', pendingOccupant: null, guestOccupant: null
@@ -109,9 +109,11 @@ test('süre dolunca masa boşalır; yalnızca oturum alanları değişir, 30 dak
   assert.equal(queue.deskId, 12);
 });
 
-test('süre tam 00:00 olduğunda boşaltılır, ikinci kontrol 30 dakikayı uzatmaz',async()=>{
+test('00:00 sonrası 10 sn beklenir, ikinci kontrol 30 dakikayı uzatmaz',async()=>{
   const db = database({user:{...baseUser,lastBreakSession:{...baseUser.lastBreakSession,endAt:NOW}},desk:{...baseDesk,breakEndTime:NOW}});
-  assert.equal((await releaseExpiredBreak(options(db))).released,true);
+  assert.equal((await releaseExpiredBreak(options(db))).released,false);
+  assert.equal((await releaseExpiredBreak({...options(db),now:()=>NOW+9999})).released,false);
+  assert.equal((await releaseExpiredBreak({...options(db),now:()=>NOW+10000})).released,true);
   const reclaim = db.rows.get('sgmUsers/u1').deskReclaimAllowedAt;
   assert.equal((await releaseExpiredBreak(options(db))).released,false);
   assert.equal(db.rows.get('sgmUsers/u1').deskReclaimAllowedAt,reclaim);
@@ -125,8 +127,8 @@ test('QR ile erken dönüş, henüz bitmeyen süre veya farklı kullanıcı asla
     { ...baseDesk, breakEndTime:NOW+1000 },
     { ...baseDesk, occupant:'new-user' },
     { ...baseDesk, sessionStartTime:NOW+1000 },
-    { ...baseDesk, breakEndTime:NOW-1000,sessionStartTime:Date.parse('2026-10-22T18:00:00Z') },
-    { ...baseDesk, status:'reported',breakEndTime:NOW-1000 }
+    { ...baseDesk, breakEndTime:NOW-11000,sessionStartTime:Date.parse('2026-10-22T18:00:00Z') },
+    { ...baseDesk, status:'reported',breakEndTime:NOW-11000 }
   ]) {
     const db=database({desk:candidate});
     const result=await releaseExpiredBreak(options(db));
@@ -193,8 +195,8 @@ test('geçersiz misafir kayıtları bütün masayı silmeye yol açmaz',async()=
 });
 
 test('eski misafirin molası dolunca yalnızca misafir düşer',async()=>{
-  const guest={name:'Misafir',activeDeskId:12,activeDeskRole:'guest',strikes:1,deviceId:'guest-device',lastBreakSession:{id:'g-12',deskId:12,endAt:NOW-1000,status:'active',type:'long'}};
-  const db=database({desk:{...baseDesk,status:'occupied',breakEndTime:null,guestOccupant:'guest-1',guestSessionStartTime:NOW-60_000,guestBreakEndTime:NOW-1000},other:{'sgmUsers/guest-1':guest}});
+  const guest={name:'Misafir',activeDeskId:12,activeDeskRole:'guest',strikes:1,deviceId:'guest-device',lastBreakSession:{id:'g-12',deskId:12,endAt:NOW-11000,status:'active',type:'long'}};
+  const db=database({desk:{...baseDesk,status:'occupied',breakEndTime:null,guestOccupant:'guest-1',guestSessionStartTime:NOW-60_000,guestBreakEndTime:NOW-11000},other:{'sgmUsers/guest-1':guest}});
   const result=await releaseExpiredBreak({...options(db),isGuest:true});
   assert.equal(result.released,true);
   assert.equal(db.rows.get('sgmDesks/12').occupant,'u1');
@@ -218,12 +220,26 @@ test('telefon kapalıyken zamanlayıcı tüm masa adaylarını sunucudan kontrol
 });
 
 test('misafir ile sahibi aynı anda moladaysa her iki öğrenci ayrı ayrı düşer',async()=>{
-  const guest={name:'G',activeDeskId:12,activeDeskRole:'guest',strikes:0,lastBreakSession:{id:'g',deskId:12,type:'short',endAt:NOW-1000,status:'active'}};
-  const db=database({desk:{...baseDesk,guestOccupant:'guest-1',guestSessionStartTime:NOW-60_000,guestBreakEndTime:NOW-1000},other:{'sgmUsers/guest-1':guest}});
+  const guest={name:'G',activeDeskId:12,activeDeskRole:'guest',strikes:0,lastBreakSession:{id:'g',deskId:12,type:'short',endAt:NOW-11000,status:'active'}};
+  const db=database({desk:{...baseDesk,guestOccupant:'guest-1',guestSessionStartTime:NOW-60_000,guestBreakEndTime:NOW-11000},other:{'sgmUsers/guest-1':guest}});
   const result=await releaseExpiredBreaksForDesk(options(db));
   assert.equal(result.released.length,2);
   assert.equal(db.rows.get('sgmDesks/12').occupant,null);
   assert.equal(db.rows.get('sgmDesks/12').guestOccupant,null);
   assert.equal(db.rows.get('sgmUsers/guest-1').activeDeskId,null);
   assert.equal(db.rows.get('sgmUsers/u1').activeDeskId,null);
+});
+
+test('faaliyet dönüş süresi tam bittiğinde cezasız düşürür, geçmişe ve QR koduna dokunmaz',async()=>{
+ const desk={...baseDesk,breakType:'activity_return',breakEndTime:NOW,activityId:'a1',breakSessionId:'activity-app1'};
+ const user={...baseUser,lastBreakSession:{id:'activity-app1',deskId:12,type:'activity_return',endAt:NOW,status:'active'}};
+ const db=database({desk,user,other:{'sgmActivityApplications/app1':{activityId:'a1',userId:'u1',extraMinutes:0}}});
+ assert.equal((await releaseExpiredBreak(options(db))).released,true);
+ assert.equal(db.rows.get('sgmUsers/u1').strikes,baseUser.strikes);assert.equal(db.rows.get('sgmUsers/u1').deskReclaimAllowedAt,NOW+1800000);assert.equal(db.rows.get('sgmDesks/12').qrCode,baseDesk.qrCode);
+ assert.equal(db.rows.get('sgmActivityApplications/app1').outcome,'auto_released');assert.ok(logTypes(db).includes('FAALIYET_DONUS_MASA_BOSALTILDI'));
+ assert.equal([...db.rows.keys()].filter(k=>k.startsWith('sgmViolations/')).length,0);
+});
+test('lider bitirmeden managed faaliyet 00:00 geçse bile bırakılmaz',async()=>{
+ const db=database({desk:{...baseDesk,breakType:'activity',activityManaged:true,activityStartedAt:NOW-100*60000}});
+ assert.equal((await releaseExpiredBreak(options(db))).released,false);assert.equal(db.writes.length,0);
 });

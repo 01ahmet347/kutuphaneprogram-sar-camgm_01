@@ -1,4 +1,4 @@
-import {sendActivityNotices} from '../server/activity-notifications.js';
+import { queueLeaderReminders } from '../server/management-v2.js';
 import { closeLibraryDay } from '../server/daily-close.js';
 import { sweepExpiredBreaks } from '../server/break-auto-release.js';
 import { getMessaging } from 'firebase-admin/messaging';
@@ -16,6 +16,12 @@ export default async function handler(req, res) {
   }
   try {
     if (breaks) {
+      let reminders;
+      try { reminders = await queueLeaderReminders(dataCollection); }
+      catch (error) {
+        console.error('Leader reminders failed:', error?.code || error?.message || 'unknown');
+        reminders = { error: 'leader_reminders_failed' };
+      }
       const result = await sweepExpiredBreaks({ collection: dataCollection });
       // Masa düşürüldükten sonra, öğrencinin telefonu kapalı olsa bile FCM'e gönder.
       // Önceden başka bir API isteğiyle düşürülen oturumların bekleyen bildirimleri de işlenir.
@@ -24,9 +30,8 @@ export default async function handler(req, res) {
         sendMulticast: message => getMessaging(adminApp()).sendEachForMulticast(message),
         siteAddress: process.env.APP_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
       });
-      const notices=await sendActivityNotices({collection:dataCollection,sendMulticast:message=>getMessaging(adminApp()).sendEachForMulticast(message)});
-      const ok = !result.errors.length && !push.errors.length;
-      return res.status(ok ? 200 : 503).json({ ok, result, push, notices });
+      const ok = !result.errors.length && !push.errors.length && !reminders?.error;
+      return res.status(ok ? 200 : 503).json({ ok, result, push, reminders });
     }
     return res.status(200).json({ ok: true, result: await closeLibraryDay() });
   } catch (error) {

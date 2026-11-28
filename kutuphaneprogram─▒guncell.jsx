@@ -1,4 +1,5 @@
-import { AuditCenter, ActivityHistory, FeedbackHistory } from './src/reporting-ui.jsx';
+import { activityCooldownExempt,managedActivity,breakGraceMs } from './src/activity-lifecycle.js';
+import { AuditCenter, ActivityHistory, FeedbackHistory, FeedbackReply } from './src/management-ui.jsx';
 import { isActivityPhase } from './src/activity-phase.js';
 // 2026-10-08: Push anahtarı YP üzerinden kaydedilir; .exists sunucu uyumsuzluğu düzeltme paketiyle giderilir.
 // 2026-10-08: Giriş bağlantısı kaldırıldı; YP isimsiz otomatik kayıt; rezervasyon iptali; sabit QR ve QR yedek sekmesi.
@@ -1717,8 +1718,9 @@ function MainApp() {
         if (data.type === 'ADMIN_MASA_MESAJI') {
           setStudentMessages([{ id: data.logId, type: data.type, userId: currentUser.id,
             deskId: Number(data.deskId), time: Date.now(), message: body, notificationTitle: title, notificationBody: body }]);
-        } else if (data.type==='SGM_ACTIVITY_NOTICE') {sendNotification(title,body);}
-        else if (String(data.type || '').includes('İHBAR')) {
+        } else if(data.type==='SGM_BILDIRIM'){
+          showMessage(title,body,'info');
+        } else if (String(data.type || '').includes('İHBAR')) {
           sendNotification(title, body);
           // The live desk listener owns the countdown/modal; receiving a push never logs a new event.
         }
@@ -1726,6 +1728,13 @@ function MainApp() {
     }).catch(() => {});
     return () => { cancelled = true; unsubscribe?.(); };
   }, [currentUser?.id]);
+
+  useEffect(()=>{
+    if(!app||!leaderProfile?.username||view!=='leader_dash')return;
+    let unsub,cancelled=false;
+    isMessagingSupported().then(supported=>{if(!supported||cancelled)return;unsub=onMessage(getMessaging(app),payload=>{const data=payload.data||{};if(data.userId!==leaderProfile.username)return;showMessage(payload.notification?.title||data.title||'Faaliyet',payload.notification?.body||data.body||'Yeni bildirim','info');});}).catch(()=>{});
+    return()=>{cancelled=true;unsub?.();};
+  },[leaderProfile?.username,view]);
 
   // Yönetici tarafından masa sahibine gönderilen kısa mesajları bu kullanıcının cihazında gösterir.
   // Mesajlar Firestore/log senkronizasyonu üzerinden gelir; aynı mesaj aynı cihazda ikinci kez gösterilmez.
@@ -5638,7 +5647,7 @@ function MainApp() {
     const configuredCooldown = Number.isFinite(Number(settings.breakCooldown)) ? Number(settings.breakCooldown) : 30;
     const requiredWorkMinutes = Math.max(30, configuredCooldown);
     const cooldownMs = requiredWorkMinutes * 60 * 1000;
-    if (now - lastActive < cooldownMs) {
+    if (!activityCooldownExempt(myUser,currentUser.activeDeskId) && now - lastActive < cooldownMs) {
         const remainingMs = cooldownMs - (now - lastActive);
         const remainingMin = Math.ceil(remainingMs / 60000);
         const breakLabel = type === 'short' ? 'Kısa mola' : type === 'hourly' ? '1 Saatlik Mola' : 'Uzun mola';
@@ -7029,7 +7038,7 @@ function MainApp() {
   const myIsOnBreak = myIsGuest ? !!myDesk?.guestBreakEndTime : myDesk?.status === 'on_break';
   const breakCountdown = myIsGuest
     ? safeBreakCountdown({breakEndTime: myBreakEndTime}, now + serverTimeOffsetMs)
-    : myDesk?.status==='on_break'&&myDesk?.breakType==='activity'&&myDesk?.activityLifecycle==='running' ? {kind:'running',remaining:Math.max(0,Number(myDesk.breakStartedAt)+3600000-now-serverTimeOffsetMs)} : safeBreakCountdown(myDesk, now + serverTimeOffsetMs);
+    : safeBreakCountdown(myDesk, now + serverTimeOffsetMs);
   // Süre 00:00 olduğunda sunucu masanın HALA molada olduğunu yeniden doğrular.
   // Sistem kaydı tekrar girildiğinde çoğalmaz; QR dönüşü/aktif oturum değişmez.
   // Uygulama kapalıyken zamanlayıcı aynı kontrolü sunucuda yürütür.
@@ -7040,7 +7049,7 @@ function MainApp() {
   const breakExpiryAttemptsRef = useRef(new Map());
   useEffect(() => {
     if (view !== 'student_dash' || !isDataLoaded || !fbUser || adminAuthorized || !expiredBreak) return;
-    if(!myIsGuest && myDesk?.breakGraceMs===10000 && now+serverTimeOffsetMs<expiredBreak.endAt+10000) return;
+    if(now+serverTimeOffsetMs < expiredBreak.endAt+(myIsGuest?10000:breakGraceMs(myDesk)))return;
     const key = `${expiredBreak.userId}:${expiredBreak.deskId}:${expiredBreak.isGuest}:${expiredBreak.endAt}`;
     const previous = breakExpiryAttemptsRef.current.get(key);
     if (previous === 'done' || typeof previous === 'number' && Date.now() - previous < 15000) return;
@@ -7360,7 +7369,7 @@ function MainApp() {
       finally { reportSettingsRepairBusyRef.current = false; }
     };
     enable();
-  }, [adminDataMode, fbUser, isDataLoaded, settings.reportsEnabled, Math.floor(now / 1000)]);
+  }, [adminDataMode, fbUser, isDataLoaded, settings.reportsEnabled, Math.floor(now / 15000)]);
 
   const reportPermissionRepairBusyRef = useRef(false);
   useEffect(() => {
@@ -7389,7 +7398,7 @@ function MainApp() {
       finally { reportPermissionRepairBusyRef.current = false; }
     };
     restore();
-  }, [isDataLoaded, adminDataMode, fbUser, users, Math.floor(now / 1000)]);
+  }, [isDataLoaded, adminDataMode, fbUser, users, Math.floor(now / 15000)]);
 
   const bulkDeleteRecords = (kind) => {
     const config = {
@@ -8350,8 +8359,8 @@ function MainApp() {
               {studentRestricted && <div className="p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl"><b>Hesabınız kısıtlı.</b> Masa seçimi, boş masa ihbarı ve dilek / şikayet kapalıdır. {myUserObj?.formInfoRestrictionReason || myUserObj?.restrictionReason} Kütüphane sorumlusu gerekli kontrollerden sonra kısıtı kaldırabilir.<button onClick={refreshStudentProfile} className="block mt-2 px-3 py-2 bg-white border border-amber-300 rounded-lg font-bold">Hesap Durumunu Yenile</button></div>}
               {!studentRestricted && studentDeskWait > 0 && <div className="p-4 bg-blue-50 border border-blue-200 text-blue-900 rounded-2xl"><b>Yalnızca Masa {myUserObj?.deskReclaimDeskId} için kalan bekleme: {formatTime(studentDeskWait)}</b><p>Diğer uygun masaları hemen seçebilirsiniz. Yönetici istisna uygulayabilir.</p></div>}
               {registrationResult && myUserObj?.pendingApproval && <div className="p-4 bg-white border rounded-2xl space-y-2"><p><b>GM özel kodunu yazmayı unutmayın:</b> {myUserObj.specialCode}</p><button disabled={registrationRedirectBusy} onClick={openRegistrationGoogleForm} className="p-3 bg-green-600 text-white rounded-xl">Kayıt formunu aç</button></div>}
-              <FeedbackHistory call={runStudentActivity}/>
-              <StudentActivityWidget auth={auth} user={myUserObj} desk={myDesk} now={now+serverTimeOffsetMs}/>
+              <StudentActivityWidget key={myUserObj?.id||'none'} auth={auth} user={myUserObj} desk={myDesk} now={now+serverTimeOffsetMs}/>
+              <FeedbackHistory key={myUserObj?.id||'none'} auth={auth} userId={myUserObj?.id}/>
               <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden relative">
                 <div className={`h-2 w-full ${!myDesk ? 'bg-slate-300' : myIsOnBreak ? 'bg-yellow-400' : myIsReported ? 'bg-red-500' : 'bg-green-500'}`} />
                 
@@ -8439,16 +8448,16 @@ function MainApp() {
                         {myIsOnBreak && (
                           <div className="mt-4 bg-yellow-50 border border-yellow-200 rounded-xl p-5 flex flex-col items-center">
                             <Coffee className="w-10 h-10 text-yellow-600 mb-2" />
-                            <p className="text-yellow-800 font-bold mb-1 text-center">{breakCountdown.kind === 'running' ? (myDesk?.breakType === 'activity' ? 'FAALİYETTE – Süre Devam Ediyor' : 'Mola Devam Ediyor') : breakCountdown.kind === 'expired' ? 'Mola Süresi Doldu' : 'Mola Süresi Doğrulanıyor'}</p>
-                            <div className="text-4xl font-mono font-black text-yellow-700 my-3 tracking-widest">{breakCountdown.kind === 'invalid' || !serverClockVerified ? '—:—' : formatTime(breakCountdown.remaining)}</div>
+                            <p className="text-yellow-800 font-bold mb-1 text-center">{breakCountdown.kind === 'activity' ? (!myDesk.activityStartedAt?'Faaliyetin başlatılması bekleniyor':breakCountdown.remaining===0?'Faaliyet uzadı – lider bitirişi bekleniyor':'FAALİYETTE') : myDesk?.breakType==='activity_return'?'5 dakikalık masaya dönüş':breakCountdown.kind === 'running' ? (myDesk?.breakType === 'activity' ? 'FAALİYETTE – Süre Devam Ediyor' : 'Mola Devam Ediyor') : breakCountdown.kind === 'expired' ? 'Mola Süresi Doldu' : 'Mola Süresi Doğrulanıyor'}</p>
+                            <div className="text-4xl font-mono font-black text-yellow-700 my-3 tracking-widest">{breakCountdown.kind === 'invalid' || !serverClockVerified || (managedActivity(myDesk)&&!myDesk.activityStartedAt) ? '—:—' : formatTime(breakCountdown.remaining)}</div>
                             {breakCountdown.kind === 'expired' && serverClockVerified && (
                               <div role="alert" className="w-full bg-amber-100 border-2 border-amber-400 rounded-xl p-3 mb-3 text-center">
                                 <p className="font-black text-amber-900">Mola süreniz doldu, lütfen masanıza dönünüz!</p>
-                                <p className="text-sm text-amber-800 mt-1">{myDesk?.breakGraceMs===10000?'10 saniye içinde masanızın QR kodunu okutunuz.':'Masanızın QR kodunu okutarak dönüşünüzü doğrulayınız.'}</p>
+                                <p className="text-sm text-amber-800 mt-1">{myDesk?.breakType==='activity_return'?'5 dakikalık dönüş süreniz sona erdi.':'00:00 sonrasında 10 saniye içinde QR okutunuz.'}</p>
                               </div>
                             )}
                             {(breakCountdown.kind === 'invalid' || !serverClockVerified) && <p className="text-xs text-amber-800 mb-3 text-center">Masa sahipliği ve mola süresi sunucuyla eşitleniyor. Masanıza dönmek için QR okutabilirsiniz.</p>}
-                            <button disabled={myDesk?.breakType==='activity'&&myDesk?.activityLifecycle==='running'} onClick={() => setScannerConfig({ isOpen: true, mode: 'return_break', title: 'Moladan Dönüş - Masa QR Doğrulaması' })} className="px-6 py-2 bg-yellow-200 hover:bg-yellow-300 text-yellow-800 font-bold rounded-full transition-colors flex items-center gap-2"><QrCode className="w-4 h-4" /> QR Okut ve Masaya Dön</button>
+                            <button onClick={() => setScannerConfig({ isOpen: true, mode: 'return_break', title: 'Moladan Dönüş - Masa QR Doğrulaması' })} className="px-6 py-2 bg-yellow-200 hover:bg-yellow-300 text-yellow-800 font-bold rounded-full transition-colors flex items-center gap-2"><QrCode className="w-4 h-4" /> QR Okut ve Masaya Dön</button>
                           </div>
                         )}
                       </div>
@@ -8633,14 +8642,13 @@ function MainApp() {
             setFbUser(credential.user);setLeaderProfile(payload.leader);setView('leader_dash');
           }}/>
       case 'leader_dash':
-        return <LeaderDashboard auth={auth} leader={leaderProfile} enableActivityPush={async()=>{
-          if(!app||!await isMessagingSupported()||!('Notification' in window))throw new Error('Tarayıcı bildirim desteği yok.');
-          if(await Notification.requestPermission()!=='granted')throw new Error('Bildirim izni gerekli.');
-          const vapidKey=resolveFirebaseVapidKey();if(!isValidFirebaseVapidKey(vapidKey))throw new Error('VAPID anahtarı ayarlanmamış.');
-          const params=new URLSearchParams(Object.fromEntries(['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].map(k=>[k,app.options[k]||''])));
-          await navigator.serviceWorker.register('/firebase-messaging-sw.js?'+params,{scope:'/'});
-          const serviceWorkerRegistration=await navigator.serviceWorker.ready;
-          const token=await getToken(getMessaging(app),{vapidKey,serviceWorkerRegistration});if(!token)throw new Error('Bildirim anahtarı alınamadı.');return token;
+        return <LeaderDashboard auth={auth} leader={leaderProfile} onEnablePush={async()=>{
+          if(!('Notification' in window)||!navigator.serviceWorker||!await isMessagingSupported())throw new Error('Bu cihaz push bildirimini desteklemiyor.');
+          if(await Notification.requestPermission()!=='granted')throw new Error('Bildirim izni verilmedi.');
+          const vapidKey=resolveFirebaseVapidKey();if(!isValidFirebaseVapidKey(vapidKey))throw new Error('YP Web Push anahtarını kontrol edin.');
+          const cfg=app.options||{};const params=new URLSearchParams(Object.fromEntries(['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].map(k=>[k,cfg[k]||''])));
+          await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${params}`,{scope:'/',updateViaCache:'none'});
+          const registration=await navigator.serviceWorker.ready;const token=await getToken(getMessaging(app),{vapidKey,serviceWorkerRegistration:registration});if(!token)throw new Error('Bildirim anahtarı alınamadı.');return token;
         }} onExit={async()=>{
           setLeaderProfile(null);setView('role_select');
           if(auth){await signOut(auth);await signInTabAnonymously();}
@@ -8997,9 +9005,9 @@ function MainApp() {
               )}
 
               {adminTab === 'leaders' && <AdminLeaderManager call={runAdminMaintenance}/> }
-              {adminTab === 'activity_history' && <ActivityHistory call={runAdminMaintenance}/>}
-              {adminTab === 'audit_center' && <AuditCenter call={runAdminMaintenance}/>}
               {adminTab === 'activities' && <AdminActivities call={runAdminMaintenance}/> }
+              {adminTab === 'activity_history' && <ActivityHistory call={runAdminMaintenance}/> }
+              {adminTab === 'audit_center' && <AuditCenter call={runAdminMaintenance}/> }
 
               {adminTab === 'registration' && <div className="max-w-3xl mx-auto bg-white p-6 rounded-2xl space-y-4">
                 <h2 className="text-xl font-bold">Kayıt / Google Form Bağlantısı</h2>
@@ -9331,9 +9339,10 @@ function MainApp() {
                                 {record.type === 'complaint' ? 'ŞİKAYET' : 'ÖNERİ'}
                               </span>
                             </td>
-                            <td className="p-3 text-slate-600 whitespace-pre-wrap">{record.message || '-'}{record.reply&&<p className="text-green-800 mt-2">Yanıt: {record.reply}</p>}<p className="text-xs">{record.replyStatus||'Yanıt bekliyor'}</p></td>
+                            <td className="p-3 text-slate-600 whitespace-pre-wrap">{record.message || '-'}</td>
                             <td className="p-3 text-center">
-                              <button className="px-3 py-2 bg-indigo-100 rounded-lg mr-2" onClick={async()=>{const reply=window.prompt('Öğrenciye yanıtınız:',record.reply||'');if(reply===null)return;try{await runAdminMaintenance('admin_feedback_reply',{id:record.id,reply,status:'answered'});showMessage('Yanıt','Yanıt kaydedildi.','success');}catch(e){showMessage('Hata',e.message,'danger');}}}>Yanıtla</button><button className="px-3 py-2 bg-slate-100 rounded-lg mr-2" onClick={async()=>{try{await runAdminMaintenance('admin_feedback_reply',{id:record.id,status:'reviewing'});}catch(e){showMessage('Hata',e.message,'danger');}}}>İncele</button><button className="px-3 py-2 bg-green-100 rounded-lg mr-2" onClick={async()=>{try{await runAdminMaintenance('admin_feedback_reply',{id:record.id,status:'resolved'});}catch(e){showMessage('Hata',e.message,'danger');}}}>Çözüldü</button><button onClick={() => deleteFeedbackRecord(record)} className="px-3 py-2 bg-red-100 hover:bg-red-200 text-red-700 border border-red-200 rounded-lg font-bold inline-flex items-center gap-1.5 whitespace-nowrap"><Trash2 className="w-4 h-4"/> Sil</button>
+                              <FeedbackReply record={record} call={runAdminMaintenance}/>
+                              <button onClick={() => deleteFeedbackRecord(record)} className="px-3 py-2 bg-red-100 hover:bg-red-200 text-red-700 border border-red-200 rounded-lg font-bold inline-flex items-center gap-1.5 whitespace-nowrap"><Trash2 className="w-4 h-4"/> Sil</button>
                             </td>
                           </tr>
                         ))}

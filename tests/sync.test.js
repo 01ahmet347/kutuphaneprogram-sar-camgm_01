@@ -119,7 +119,7 @@ test('late QR return cannot bypass automatic expiry or create a penalty',async()
     'sgmUsers/a':{...user('a'),activeDeskId:1},
     'sgmDesks/1':{...desk(1),status:'on_break',occupant:'a',breakEndTime:900}
   });
-  await assert.rejects(actions(db).endBreak({userId:'a',deskId:1,qrCode:'QR-1-test'}),/Mola süreniz doldu/);
+  await assert.rejects(actions(db,()=>10900).endBreak({userId:'a',deskId:1,qrCode:'QR-1-test'}),/Mola süreniz doldu/);
   assert.equal(db.data.get('sgmUsers/a').strikes,0);
   assert.equal(db.data.get('sgmDesks/1').status,'on_break');
 });
@@ -452,4 +452,16 @@ test('cleanup of an orphan older owned desk preserves a newer active seat and it
   assert.equal(result.user.pendingDeskId,3);
   assert.equal(db.data.get('sgmDesks/2').occupant,'a');
   assert.equal(db.data.get('sgmDesks/3').pendingOccupant,'a');
+});
+
+test('faaliyet QR dönüşü yalnızca ek molasız oturumda bekleme istisnası verir',async()=>{
+ for(const combined of [false,true]){
+ const db=memoryDatabase({'sgmUsers/a':{...user('a'),activeDeskId:1,lastBreakSession:{id:'activity-app1',type:'activity_return',deskId:1,status:'active'},breaks:{short:5,long:2},breaksResetDate:'2026-10-07'},'sgmDesks/1':{...desk(1),status:'on_break',occupant:'a',breakType:'activity_return',breakEndTime:2000,breakSessionId:'activity-app1',activityId:'act1',activityExtraType:combined?'short':null},'sgmActivityApplications/app1':{activityId:'act1',userId:'a'}});
+ const api=actions(db);await api.endBreak({userId:'a',deskId:1,qrCode:'QR-1-test'});assert.equal(db.data.get('sgmDesks/1').status,'occupied');assert.equal(db.data.get('sgmActivityApplications/app1').outcome,'returned');
+ const result=api.startBreak({userId:'a',deskId:1,type:'short'});if(combined)await assert.rejects(result,/çalışma süresi/);else assert.equal((await result).desk.status,'on_break');
+ }
+});
+test('00:00 sonrası normal mola 10 saniye içinde QR dönüşüne izin verir',async()=>{
+ const db=memoryDatabase({'sgmUsers/a':{...user('a'),activeDeskId:1},'sgmDesks/1':{...desk(1),status:'on_break',occupant:'a',breakEndTime:900,breakType:'short'}});
+ assert.equal((await actions(db).endBreak({userId:'a',deskId:1,qrCode:'QR-1-test'})).desk.status,'occupied');
 });

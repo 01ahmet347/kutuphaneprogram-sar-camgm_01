@@ -1,3 +1,4 @@
+import { activityCooldownExempt, breakGraceMs } from './activity-lifecycle.js';
 import { releaseUserFromDesk, json } from './sync-core.js';
 import { allowedBreakDuration, dailyBreakState, isHourlyBreakAvailable } from './break-policy.js';
 
@@ -17,7 +18,7 @@ export function createCloudActions({
   isRestricted,
   lostDeskToday,
   applyViolationPolicy,
-  now = Date.now, normalGraceMs = 0
+  now = Date.now
 }) {
   const userRef = id => ref('sgmUsers', id);
   const deskRef = id => ref('sgmDesks', id);
@@ -335,7 +336,7 @@ export function createCloudActions({
           60 *
           1000;
 
-        if (at - Number(user.lastActiveTime || 0) < requiredWorkMs) {
+        if (!activityCooldownExempt(user,deskId) && at - Number(user.lastActiveTime || 0) < requiredWorkMs) {
           throw new Error(
             'Mola kullanabilmek için gerekli aktif çalışma süresi dolmadı.'
           );
@@ -361,13 +362,13 @@ export function createCloudActions({
         const nextDesk = {
           ...desk,
           status: 'on_break',
-          breakEndTime: at + totalDuration * 60 * 1000,
+          breakEndTime: at + totalDuration * 60 * 1000, activityId:null, activityExtraType:null, activityManaged:false, activityStartedAt:null, activityExtraMinutes:0,
           breakStartedAt: at,
           breakType: type,
           breakOwnerId: userId,
           breakSessionId: requestId || `break-${deskId}-${at}`,
           breakDurationMinutes: totalDuration,
-          breakMergedType: merging ? secondType : null, activityLifecycle:null, activityId:null, activityExtraType:null, breakGraceMs:normalGraceMs===10000?10000:null
+          breakMergedType: merging ? secondType : null
         };
 
         const nextUser = {
@@ -390,6 +391,8 @@ export function createCloudActions({
         const log = ref('sgmAudit', `break-start-${nextDesk.breakSessionId}`);
         tx.set(log, { id: `break-start-${nextDesk.breakSessionId}`, time: at,
           type: 'MOLA_BASLATILDI_SUNUCU', deskId: Number(deskId), userId,
+          actorId: userId, actorRole: 'student', success: true, verified: true,
+          userInfo: String(user.name || '') + ' GM: ' + String(user.specialCode || ''),
           sessionId: nextDesk.breakSessionId, breakType: type, durationMinutes: totalDuration,
           mergedWith: merging ? secondType : null });
 
@@ -427,7 +430,7 @@ export function createCloudActions({
         const afterDesk = {
           ...desk, status: 'occupied', breakEndTime: null,
           breakSessionId: null, breakStartedAt: null, breakType: null,
-          breakOwnerId: null, breakDurationMinutes: null, breakMergedType:null, activityId:null, activityExtraType:null, activityLifecycle:null
+          breakOwnerId: null, breakDurationMinutes: null, breakMergedType:null, activityId:null, activityExtraType:null
         };
         const afterUser = {
           ...user,
@@ -478,21 +481,18 @@ export function createCloudActions({
         }
 
         const at = now();
-        if (desk.breakType==='activity' && desk.activityLifecycle==='running') throw new Error('Faaliyetin lider tarafından bitirilmesini bekleyiniz.');
-        const grace=desk.activityLifecycle==='extra' && desk.activityId || desk.breakGraceMs===10000 ? 10000 : 0;
-        if (Number(desk.breakEndTime || 0)+grace <= at) {
+        if (!Number.isFinite(Number(desk.breakEndTime)) || Number(desk.breakEndTime||0)<=0 || Number(desk.breakEndTime || 0) + breakGraceMs(desk) <= at) {
           throw new Error('Mola süreniz doldu. Masanız otomatik boşaltma işlemine alındı.');
         }
 
-        const activityReturn=desk.breakType==='activity_return' && desk.activityLifecycle==='return';
-        const v2=desk.activityId && ['extra','return'].includes(desk.activityLifecycle) && String(desk.breakSessionId||'').startsWith('activity-');
-        const appId=v2?desk.breakSessionId.slice(9):null;
-        const appRef=appId?ref('sgmActivityApplications',appId):null;
-        const appSnap=appRef?await tx.get(appRef):null;
+        const activityAppId = desk.activityId && String(desk.breakSessionId||'').startsWith('activity-') ? String(desk.breakSessionId).slice(9) : null;
+        const activityAppRef = activityAppId ? ref('sgmActivityApplications',activityAppId) : null;
+        const activityApp = activityAppRef ? await tx.get(activityAppRef) : null;
+        const isActivityReturn = Boolean(activityAppId && (desk.breakType==='activity'||desk.breakType==='activity_return'||desk.activityExtraType));
         const nextDesk = {
           ...desk,
+          activityId:null,activityExtraType:null,activityManaged:false,activityStartedAt:null,activityExtraMinutes:0,
           status: 'occupied',
-          activityLifecycle:null, activityId:null, activityExtraType:null, breakGraceMs:null,
           breakEndTime: null,
           breakSessionId: null,
           breakStartedAt: null,
@@ -503,19 +503,19 @@ export function createCloudActions({
 
         const nextUser = {
           ...user,
-          lastActiveTime: activityReturn && !desk.activityExtraType ? at-Math.max(30,Number(settings().breakCooldown)||30)*60000 : at,
+          lastActiveTime: at,
           lastBreakSession: user.lastBreakSession?.id === desk.breakSessionId
-            ? { ...user.lastBreakSession, status: 'returned', returnedAt: at }
+            ? { ...user.lastBreakSession, status: 'returned', returnedAt: at, ...(isActivityReturn?{activityCooldownExempt:!desk.activityExtraType}: {}) }
             : user.lastBreakSession
         };
 
         tx.set(deskRef(deskId), nextDesk);
         tx.set(userRef(userId), nextUser);
-        if(appRef && snapshotExists(appSnap) && appSnap.data().userId===userId && appSnap.data().activityId===desk.activityId) {
-          tx.set(appRef,{...appSnap.data(),returnedAt:at});
-          const id=`activity-return-${appId}`;tx.set(ref('sgmAudit',id),{id,time:at,type:'FAALIYET_QR_DONUS',message:'Öğrenci QR doğrulaması ile masasına döndü.',actorRole:'student',actorId:userId,userId,deskId:Number(deskId),activityId:desk.activityId});
+        if(activityAppRef && snapshotExists(activityApp) && activityApp.data().userId===userId && activityApp.data().activityId===desk.activityId){
+          tx.set(activityAppRef,{returnedAt:at,outcome:'returned'},{merge:true});
+          const eventId=`activity-return-${desk.breakSessionId}`;
+          tx.set(ref('sgmAudit',eventId),{id:eventId,time:at,type:'FAALIYET_QR_DONUS',actorId:userId,actorRole:'student',userId,deskId:Number(deskId),activityId:desk.activityId,userInfo:String(user.name||'')+' GM: '+String(user.specialCode||''),message:'Faaliyet oturumu QR ile sonlandırıldı.'});
         }
-
         return { desk: nextDesk, user: nextUser, at };
       }),
 

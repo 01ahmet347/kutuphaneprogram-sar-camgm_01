@@ -1,3 +1,4 @@
+import { recordServerOperation } from '../server/management-v2.js';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { adminApp, dataCollection } from '../server/firebase-admin.js';
@@ -8,6 +9,7 @@ import { violationPolicyPatch } from '../src/restriction-policy.js';
 import { releaseExpiredBreaksForDesk } from '../server/break-auto-release.js';
 
 const handler = createStudentDeskHandler({
+  recordOperation: data=>recordServerOperation(dataCollection,data),
   autoReleaseBreak: deskId => releaseExpiredBreaksForDesk({ deskId, collection: dataCollection }),
   async authenticateStudent(req) {
     const token = /^Bearer\s+(.+)$/i.exec(
@@ -60,7 +62,7 @@ const handler = createStudentDeskHandler({
       dayKey,
       isRestricted,
       lostDeskToday,
-      applyViolationPolicy, normalGraceMs:process.env.SGM_ACTIVITY_V2==='true'?10000:0
+      applyViolationPolicy
     });
 
     return {

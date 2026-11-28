@@ -84,8 +84,6 @@ export async function reviewStudent({action,userId,reason,leader,collection=data
       studentCode:user.specialCode,studentName:user.name, action,at,
       reason:isRestrict?reason.trim():(action==='leader_unrestrict' ? user.formInfoRestrictionReason||'' : ''),
       releasedDeskIds:isRestrict?deskIds:[]});
-    const logId=`leader-review-${auditRef.id}`;
-    tx.create(collection('sgmAudit').doc(logId),{id:logId,time:at,type:action.toUpperCase(),message:'Lider form bilgisi kontrol işlemi gerçekleştirdi.',actorRole:'leader',actorId:leader.username,leaderId:leader.username,userId,userInfo:String(user.name||'')});
     if (isRestrict) {
       // Tek kişisel bildirim belgesi; Firestore dinleyicisine uyumlu.
       tx.set(collection('sgmMessages').doc(userId),{id:`LEADER-${auditRef.id}`,type:'LEADER_FORM_RESTRICTION',

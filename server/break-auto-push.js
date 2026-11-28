@@ -13,6 +13,7 @@ const breakLabel = type => type === 'short' ? 'Kısa mola' : type === 'long' ? '
   type === 'hourly' ? 'Saatlik mola' : 'Mola';
 
 export function breakReleasePushMessage(job, siteAddress) {
+  if(job.customTitle&&job.customBody)return {title:job.customTitle,body:job.customBody,tag:`sgm-${job.eventId}`,type:'SGM_BILDIRIM'};
   const deskId = Number(job.deskId);
   if (!Number.isInteger(deskId) || deskId < 1 || deskId > 35) throw new Error('Invalid desk id');
   const title = 'Mola süreniz doldu — masanız boşaltıldı';
@@ -63,11 +64,13 @@ export async function sendPendingBreakPushNotifications({ collection, sendMultic
             Number(current.nextAttemptAt || 0) > currentAt ||
             (current.status === 'sending' && Number(current.leaseUntil || 0) > currentAt)) return null;
         const [userSnap, deletedSnap] = await Promise.all([
-          tx.get(collection('sgmUsers').doc(String(current.userId || ''))),
-          tx.get(collection('sgmDeletedUsers').doc(String(current.userId || '')))
+          tx.get(collection(current.targetRole==='leader'?'sgmLeaders':'sgmUsers').doc(String(current.userId || ''))),
+          current.targetRole==='leader'?null:tx.get(collection('sgmDeletedUsers').doc(String(current.userId || '')))
         ]);
+        const activitySnap=current.targetRole==='leader'&&current.activityId?await tx.get(collection('sgmActivities').doc(current.activityId)):null;
         const attempts = Number(current.attempts || 0) + 1;
-        if (!exists(userSnap) || exists(deletedSnap)) {
+        if((activitySnap&&(!exists(activitySnap)||activitySnap.data().finishedAt||activitySnap.data().status!=='closed'))||(current.expiresAt&&currentAt>=current.expiresAt)){tx.set(jobRef,{status:'skipped',reason:'activity_or_message_expired',completedAt:currentAt},{merge:true});return {skipped:true};}
+        if (!exists(userSnap) || exists(deletedSnap) || (current.targetRole==='leader'&&!userSnap.data().active)) {
           tx.set(jobRef, { status: 'skipped', reason: 'user_deleted', completedAt: currentAt }, { merge: true });
           return { skipped: true };
         }
@@ -149,8 +152,8 @@ export async function sendPendingBreakPushNotifications({ collection, sendMultic
           tx.create(auditRef, {
             id: auditId, time: completedAt, deskId: Number(claimed.job.deskId),
             userId: claimed.job.userId, userInfo: claimed.userInfo,
-            type: 'MOLA_OTOMATIK_BOSALTMA_PUSH_GONDERILDI',
-            message: `Masa ${claimed.job.deskId} için otomatik boşaltma push bildirimi ` +
+            type: claimed.job.customTitle?'SGM_BILDIRIM_GONDERILDI':'MOLA_OTOMATIK_BOSALTMA_PUSH_GONDERILDI',
+            message: (claimed.job.customTitle?`${claimed.job.customTitle}: bildirim `:`Masa ${claimed.job.deskId} için otomatik boşaltma push bildirimi `) +
               `${successCount} cihaz için Firebase bildirim servisine başarıyla iletildi. ` +
               'Öğrencinin bildirimi okuduğu veya telefonunda gördüğü doğrulanamaz.',
             actorId: 'SYSTEM', actorInfo: 'Sistem - otomatik mola push',

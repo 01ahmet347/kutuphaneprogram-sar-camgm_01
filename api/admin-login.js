@@ -1,6 +1,7 @@
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
-import { adminApp } from '../server/firebase-admin.js';
+import { recordServerOperation } from '../server/management-v2.js';
+import { adminApp, dataCollection } from '../server/firebase-admin.js';
 import { activateAdminSession } from '../server/admin-session.js';
 import { leaderLogin } from '../server/leader-auth.js';
 const equal = (a, b) => timingSafeEqual(createHash('sha256').update(String(a)).digest(), createHash('sha256').update(String(b)).digest());
@@ -14,6 +15,7 @@ export default async function handler(req, res) {
         clientAddress: req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown',
         createToken: (uid, claims) => getAuth(adminApp()).createCustomToken(uid, claims)
       });
+      await recordServerOperation(dataCollection,{action:'login',actorId:result.leader.username,actorRole:'leader'});
       return res.status(200).json({ok:true,...result});
     } catch(error) {
       if (!error.status) console.error('Leader login error:',error.code || 'unknown');
@@ -28,6 +30,7 @@ export default async function handler(req, res) {
   }
   try {
     const token = await activateAdminSession((uid, claims) => getAuth(adminApp()).createCustomToken(uid, claims));
+    await recordServerOperation(dataCollection,{action:'login',actorId:'ADMIN',actorRole:'admin'});
     return res.status(200).json({ ok: true, token });
   } catch (error) {
     console.error('Admin login configuration error:', error.code || 'unknown');

@@ -17,7 +17,6 @@ export function expiredBreakDetails({ desk, userId, activeDeskId, isGuest = fals
       Number(activeDeskId) !== Number(desk.id)) return null;
   if (String(isGuest ? desk.guestOccupant : desk.occupant) !== String(userId)) return null;
   if (!isGuest && desk.status !== 'on_break') return null;
-  if(!isGuest && desk.breakType==='activity' && desk.activityLifecycle==='running') return null;
   const sessionAt = Number(isGuest ? desk.guestSessionStartTime : desk.sessionStartTime);
   const endAt = Number(isGuest ? desk.guestBreakEndTime : desk.breakEndTime);
   if (!Number.isFinite(sessionAt) || !Number.isFinite(endAt) ||

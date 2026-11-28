@@ -1,3 +1,4 @@
+import { managedActivity,activityDisplayDeadline } from './activity-lifecycle.js';
 // Yönetici tarayıcısındaki gecikmiş snapshot'lar API transaction'larının
 // oluşturduğu masa sahipliğini veya mola hakkını asla geriye yazamaz.
 export const DESK_SESSION_FIELDS = Object.freeze([
@@ -6,7 +7,7 @@ export const DESK_SESSION_FIELDS = Object.freeze([
   'guestReportEndTime', 'guestReportIssuedAt', 'guestReportVerifiedAt',
   'pendingOccupant', 'pendingDeskRole', 'pendingDeskDeadline', 'pendingDeviceId',
   'breakEndTime', 'breakStartedAt', 'breakSessionId', 'breakType',
-  'breakOwnerId', 'breakDurationMinutes', 'breakMergedType', 'activityId', 'activityExtraType', 'activityLifecycle', 'breakGraceMs', 'reportEndTime', 'reportIssuedAt',
+  'breakOwnerId', 'breakDurationMinutes', 'breakMergedType', 'activityId', 'activityExtraType', 'activityManaged', 'activityStartedAt', 'activityExtraMinutes', 'reportEndTime', 'reportIssuedAt',
   'reportVerifiedAt'
 ]);
 export const USER_SESSION_FIELDS = Object.freeze([
@@ -30,6 +31,7 @@ export function isDeskOwnedByUser(desk, user) {
 }
 
 export function safeBreakCountdown(desk, currentServerTime) {
+  if(managedActivity(desk))return {kind:'activity',remaining:Math.max(0,Number(activityDisplayDeadline(desk)||currentServerTime)-currentServerTime)};
   const end = Number(desk?.breakEndTime);
   if (!Number.isFinite(end) || end <= 0) return { kind: 'invalid', remaining: null };
   if (end <= currentServerTime) return { kind: 'expired', remaining: 0 };

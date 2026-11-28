@@ -31,7 +31,6 @@ service cloud.firestore {
     match /artifacts/{appId}/public/data/sgmFormEmails/{id} { allow read, write: if false; }
     match /artifacts/{appId}/public/data/sgmActivities/{id} { allow read, write: if false; }
     match /artifacts/{appId}/public/data/sgmActivityApplications/{id} { allow read, write: if false; }
-    match /artifacts/{appId}/public/data/sgmActivityNotices/{id} { allow read, write: if false; }
     match /artifacts/{appId}/public/data/sgmActivityAudit/{id} { allow read, write: if false; }
     match /artifacts/{appId}/public/data/sgmLeaderLoginAttempts/{id} { allow read, write: if false; }
 
@@ -50,7 +49,7 @@ service cloud.firestore {
         'guestReportVerifiedAt', 'pendingOccupant', 'pendingDeskRole',
         'pendingDeskDeadline', 'pendingDeviceId', 'breakEndTime',
         'breakSessionId', 'breakStartedAt', 'breakType', 'breakOwnerId',
-        'breakDurationMinutes', 'activityId', 'activityExtraType', 'activityLifecycle', 'breakGraceMs', 'breakMergedType', 'reportEndTime', 'reportIssuedAt',
+        'breakDurationMinutes', 'activityId', 'activityExtraType', 'activityManaged', 'activityStartedAt', 'activityExtraMinutes', 'breakMergedType', 'reportEndTime', 'reportIssuedAt',
         'reportVerifiedAt'
       ]);
     }
@@ -107,7 +106,7 @@ service cloud.firestore {
       return bucket in [
         'sgmLeaders', 'sgmLeaderAudit', 'sgmLeaderConfig',
         'sgmFormSubmissions', 'sgmLeaderLoginAttempts', 'sgmRegistrationEmails', 'sgmRegistrationDevices', 'sgmDeviceChangeRequests', 'sgmFormEmails',
-        'sgmActivities', 'sgmActivityApplications', 'sgmActivityAudit', 'sgmActivityNotices',
+        'sgmActivities', 'sgmActivityApplications', 'sgmActivityAudit', 'sgmBreakPushOutbox',
         'sgmUsers', 'sgmDesks', 'sgmMessages', 'sgmConfig', 'sgmAdminSessions'
       ];
     }

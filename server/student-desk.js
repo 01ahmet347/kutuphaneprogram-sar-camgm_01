@@ -11,7 +11,7 @@ const getIstanbulDayKey = (date = new Date()) => {
   return `${values.year}-${values.month}-${values.day}`;
 };
 
-export function createStudentDeskHandler({ authenticateStudent, createActions, autoReleaseBreak }) {
+export function createStudentDeskHandler({ authenticateStudent, createActions, autoReleaseBreak, recordOperation }) {
   return async function studentDeskHandler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'POST') {
@@ -19,6 +19,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
       return res.status(405).json({ ok: false });
     }
 
+    let verifiedUid=null,verifiedAction=null;
     try {
       const uid = await authenticateStudent(req);
       if (!uid) return res.status(401).json({ ok: false, error: 'unauthenticated' });
@@ -35,6 +36,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
         return res.status(400).json({ ok: false, error: 'invalid_request' });
       }
 
+      verifiedUid=uid;verifiedAction=action;
       // Sunucuya ulaşan bir istekte zamanlayıcı gecikmişse önce süresi dolan molayı temizle.
       // Telefon kapalı olduğunda ayrı zamanlayıcı aynı işlemi yapar.
       if (autoReleaseBreak && action !== 'expire' && action !== 'break-repair') {
@@ -65,6 +67,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
             ...(action === 'report' ? { targetUserId } : {})
           });
       if (!result) return res.status(200).json({ ok: true, result: null });
+      if(recordOperation && !result.alreadyApplied && ['claim','leave','break-end','verify','cancel'].includes(action) && !(action==='break-end'&&result.user?.lastBreakSession?.activityCooldownExempt!==undefined)) await recordOperation({action,actorId:uid,actorRole:'student',userId:uid,deskId:Number(deskId),reference:result.eventId||result.at||result.desk?.sessionStartTime});
       const sourceUser = result.user || null;
       const { pin: _pin, pushTokens: _pushTokens, ...user } = sourceUser || {};
       return res.status(200).json({
@@ -83,6 +86,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
         eventId: result.eventId
       });
     } catch (error) {
+      if(recordOperation&&verifiedUid&&verifiedAction&&['reserve','claim','leave','break-start','break-end','report','verify'].includes(verifiedAction))await recordOperation({action:verifiedAction,actorId:verifiedUid,actorRole:'student',userId:verifiedUid,deskId:Number(req.body?.deskId),success:false,reference:Math.floor(Date.now()/60000)});
       if (error.code?.startsWith('auth/')) {
         return res.status(401).json({ ok: false, error: 'unauthenticated', message: 'Öğrenci oturumu doğrulanamadı. Yeniden giriş yapın.' });
       }

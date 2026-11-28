@@ -1,3 +1,4 @@
+import { recordServerOperation } from '../server/management-v2.js';
 import { getAuth } from 'firebase-admin/auth';
 import { adminApp, dataCollection } from '../server/firebase-admin.js';
 import { requireActiveAdmin } from '../server/admin-session.js';
@@ -24,6 +25,7 @@ export default async function handler(req, res) {
       // Admin onaylı manuel gün sonu işlemi de yalnızca yerel state'i değil,
       // masa ve öğrenci belgelerini tek Firestore transaction içinde temizler.
       const result = await closeLibraryDay({ force: true });
+      if(result.closed)await recordServerOperation(dataCollection,{action,actorId:admin.uid,actorRole:'admin',reference:result.day});
       return res.status(200).json({ ok: true, result });
     }
     if (action === 'repair') {
@@ -94,6 +96,7 @@ export default async function handler(req, res) {
         lostDeskToday: () => false, applyViolationPolicy: () => ({})
       });
       const assigned = await actions.assign({ userId, deskId });
+      if(!assigned.alreadyApplied)await recordServerOperation(dataCollection,{action,actorId:admin.uid,actorRole:'admin',userId,deskId,reference:assigned.at||assigned.desk?.sessionStartTime});
       return res.status(200).json({ ok: true, ...assigned });
     }
     const deskRef = dataCollection('sgmDesks').doc(String(deskId));
@@ -154,6 +157,7 @@ export default async function handler(req, res) {
       });
       return { desks: [nextDesk], users, user: users[0] || null };
     });
+    if(['enable','cancel_report'].includes(action)&&!result.alreadyApplied)await recordServerOperation(dataCollection,{action,actorId:admin.uid,actorRole:'admin',deskId});
     return res.status(200).json({ ok: true, ...result });
   } catch (error) {
     return res.status(error.status || (error.code?.startsWith('auth/') ? 401 : 503))

@@ -11,11 +11,11 @@ test('faaliyet ilk 60 dakika mor etiket, ek mola sonraki sürede MOLADA',()=>{
  assert.equal(deskDisplayStatus(d,now+65*60000),'MOLADA');
  assert.equal(d.breakEndTime,now+90*60000);
 });
-test('yetkilendirilmiş lider kaldırma ve admin ihbarı sunucuda doğrulanır',()=>{
+test('kendi faaliyetini doğrudan lider kaldırma ve admin ihbarı sunucuda doğrulanır',()=>{
  const activity=read('../server/activity-module.js');const admin=read('../api/admin-desk.js');const ui=read('../kutuphaneprogramıguncell.jsx');
- assert.match(activity,/if \(!leader\.canRemoveActivities\)/);
+ assert.doesNotMatch(activity,/if \(!leader\.canRemoveActivities\)/);
  assert.match(activity,/a\.leaderId!==leader\.username/);
- assert.match(activity,/activity_removed_by_authorized_leader/);
+ assert.match(activity,/async leaderRemove\(leader,input\) \{ return transition\(leader,input,'remove'\)/);
  assert.match(admin,/desk\.status !== 'occupied'/);
  assert.match(admin,/tx\.update\(deskRef,\{status:'reported'/);
  assert.match(admin,/actorId:'ADMIN'/);

@@ -1,4 +1,4 @@
-import { studentFeedback } from '../server/reporting.js';
+import { studentFeedbackHistory } from '../server/management-v2.js';
 import { getAuth } from 'firebase-admin/auth';
 import { adminApp, dataCollection } from '../server/firebase-admin.js';
 import { createStudentActivityHandler, createStudentProfileWriters } from '../server/student-activity.js';
@@ -19,7 +19,7 @@ const handler = createStudentActivityHandler({
 
 const activityService=createActivityService({collection:dataCollection});
 export default async function studentActivityRouter(req,res) {
-  if (req.method==='POST' && ['activity_list','activity_apply','activity_append_break','feedback_list'].includes(req.body?.action)) {
+  if (req.method==='POST' && ['activity_list','activity_apply','activity_append_break','feedback_history'].includes(req.body?.action)) {
     res.setHeader('Cache-Control','no-store');
     try {
       const token=/^Bearer\s+(.+)$/i.exec(req.headers?.authorization||'')?.[1];
@@ -27,7 +27,7 @@ export default async function studentActivityRouter(req,res) {
       const decoded=await getAuth(adminApp()).verifyIdToken(token);
       if(decoded.role!=='student') return res.status(403).json({ok:false,message:'Öğrenci yetkisi gerekli.'});
       const action=req.body.action;
-      const result=action==='feedback_list' ? await studentFeedback(dataCollection,decoded.uid) : action==='activity_list' ? await activityService.studentList(decoded.uid) :
+      const result=action==='feedback_history'?await studentFeedbackHistory(dataCollection,decoded.uid):action==='activity_list' ? await activityService.studentList(decoded.uid) :
         action==='activity_apply' ? await activityService.apply(decoded.uid,req.body) :
         await activityService.appendBreak(decoded.uid,req.body);
       return res.status(200).json({ok:true,result});

@@ -1,3 +1,4 @@
+import { breakGraceMs, managedActivity } from '../src/activity-lifecycle.js';
 // Mola bitişinde cezasız masa boşaltma. Yalnızca sunucu Admin SDK kullanır.
 // Telefon açık olmasa da harici zamanlayıcı bu modülü tetikleyebilir.
 import { createHash } from 'node:crypto';
@@ -25,9 +26,7 @@ export async function releaseExpiredBreak({ deskId, isGuest = false, collection,
     const uid = String(isGuest ? desk.guestOccupant || '' : desk.occupant || '');
     const at = now();
     const endAt = Number(isGuest ? desk.guestBreakEndTime : desk.breakEndTime);
-    if(!isGuest && desk.breakType==='activity' && desk.activityLifecycle==='running') return {released:false,reason:'activity_running'};
-    if(!isGuest && (desk.activityLifecycle==='extra' && desk.activityId || desk.breakGraceMs===10000) && at<endAt+10000) return {released:false,reason:'grace'};
-    if (!uid || !Number.isFinite(endAt) || endAt <= 0 || endAt > at ||
+    if (!uid || !Number.isFinite(endAt) || endAt <= 0 || endAt + (isGuest?10000:breakGraceMs(desk)) > at || (!isGuest && managedActivity(desk)) ||
         (!isGuest && desk.status !== 'on_break')) {
       return { released: false, reason: 'not_expired_or_returned' };
     }
@@ -72,11 +71,13 @@ export async function releaseExpiredBreak({ deskId, isGuest = false, collection,
       tx.get(collection('sgmDeletedRecords').doc(`logs-${eventId}`)),
       tx.get(pushJobRef)
     ]);
-    const activityAppRef=!isGuest && desk.activityId && ['return','extra'].includes(desk.activityLifecycle) && String(desk.breakSessionId||'').startsWith('activity-') ? collection('sgmActivityApplications').doc(desk.breakSessionId.slice(9)) : null;
-    const activityApp=activityAppRef?await tx.get(activityAppRef):null;
     const reclaimAllowedAt = at + RECLAIM_MS;
     const type = isGuest ? user.lastBreakSession?.type : desk.breakType || user.lastBreakSession?.type;
-    const kind = type==='activity_return'?'Faaliyet dönüşü':breakName(type);
+    const activityReturn=type==='activity_return';
+    const kind = activityReturn?'Faaliyet dönüş':breakName(type);
+    const activityAppId=!isGuest&&desk.activityId&&String(desk.breakSessionId||'').startsWith('activity-')?String(desk.breakSessionId).slice(9):null;
+    const activityAppRef=activityAppId?collection('sgmActivityApplications').doc(activityAppId):null;
+    const activityApp=activityAppRef?await tx.get(activityAppRef):null;
     const reason = `${kind} süreniz sona erdi ve süre dolmadan QR koduyla dönüş yapmadığınız için Masa ${id} otomatik boşaltıldı.`;
     const userInfo = `${String(user.name || '')}${user.specialCode ? ` (GM: ${user.specialCode})` : ''}`;
     const lastAutoBreakRelease = {
@@ -114,6 +115,7 @@ export async function releaseExpiredBreak({ deskId, isGuest = false, collection,
         breakStartedAt: guestBreakOngoing ? guestBreak?.startedAt || desk.guestSessionStartTime : null,
         breakType: guestBreakOngoing ? guestBreak?.type || null : null,
         breakOwnerId: guestBreakOngoing ? guestUid : null,
+        activityId:null,activityExtraType:null,activityManaged:false,activityStartedAt:null,activityExtraMinutes:0,
         breakDurationMinutes: guestBreakOngoing ?
           Math.max(0, Math.ceil((Number(desk.guestBreakEndTime) - Number(guestBreak?.startedAt || desk.guestSessionStartTime || at)) / 60000)) : null,
         reportEndTime: null,
@@ -127,7 +129,7 @@ export async function releaseExpiredBreak({ deskId, isGuest = false, collection,
       };
     }
 
-    if(activityAppRef && exists(activityApp) && activityApp.data().userId===uid && activityApp.data().activityId===desk.activityId) tx.set(activityAppRef,{...activityApp.data(),releasedAt:at,penaltyFree:true});
+    if(activityAppRef&&exists(activityApp)&&activityApp.data().userId===uid&&activityApp.data().activityId===desk.activityId)tx.set(activityAppRef,{releasedAt:at,outcome:'auto_released'},{merge:true});
     tx.set(deskRef, nextDesk);
     tx.set(userRef, userPatch, { merge: true });
     if (guestUid) tx.set(guestRef, { activeDeskRole: 'owner' }, { merge: true });
@@ -135,7 +137,7 @@ export async function releaseExpiredBreak({ deskId, isGuest = false, collection,
     if (!exists(oldLog) && !exists(oldDeleted)) {
       tx.create(oldLogRef, {
         id: oldLogId, time: at, breakEndAt: endAt, deskId: id, userId: uid,
-        type: 'MOLA_SURESI_DOLDU_DONUS_YAPILMADI',
+        type: activityReturn?'FAALIYET_DONUS_SURESI_DOLDU':'MOLA_SURESI_DOLDU_DONUS_YAPILMADI',
         message: `Masa ${id}: Mola süresi 00:00 oldu. Kontrol anında öğrenci henüz QR koduyla masaya dönüş yapmamıştı. Otomatik ihlal uygulanmadı.`,
         userInfo, actorId: 'SYSTEM', actorInfo: 'Sistem - doğrulanmış mola kontrolü',
         actorFirebaseUid: uid, deviceInfo: String(user.deviceId || ''), guest: isGuest
@@ -144,7 +146,7 @@ export async function releaseExpiredBreak({ deskId, isGuest = false, collection,
     if (!exists(newLog) && !exists(newDeleted)) {
       tx.create(newLogRef, {
         id: eventId, time: at, breakEndAt: endAt, deskId: id, userId: uid,
-        type: 'MOLA_SURESI_DOLDU_MASA_OTOMATIK_BOSALTILDI',
+        type: activityReturn?'FAALIYET_DONUS_MASA_BOSALTILDI':'MOLA_SURESI_DOLDU_MASA_OTOMATIK_BOSALTILDI',
         message: `${reason} Aynı masa ${new Date(reclaimAllowedAt).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })} itibarıyla tekrar alınabilir. İhlal uygulanmadı.`,
         userInfo, actorId: 'SYSTEM', actorInfo: 'Sistem - otomatik mola boşaltma',
         guest: isGuest, breakType: type || null, releasedAt: at,
@@ -155,7 +157,7 @@ export async function releaseExpiredBreak({ deskId, isGuest = false, collection,
       tx.create(pushJobRef, {
         eventId, userId: uid, deskId: id, breakType: type || null,
         releasedAt: at, breakEndAt: endAt, reclaimAllowedAt,
-        status: 'pending', attempts: 0, leaseUntil: 0, nextAttemptAt: at
+        status: 'pending', attempts: 0, leaseUntil: 0, nextAttemptAt: at, ...(activityReturn?{customTitle:'Faaliyet dönüş süresi doldu',customBody:`Masa ${id} boşaltıldı. Aynı masayı 30 dakika alamazsınız. İhlal uygulanmadı.`}:{})
       });
     }
     return { released: true, deskId: id, userId: uid, eventId, reclaimAllowedAt, isGuest };
@@ -169,9 +171,9 @@ export async function releaseExpiredBreaksForDesk({ deskId, collection, now = Da
   const desk = row.data();
   const at = now();
   const guestExpired = Boolean(desk.guestOccupant &&
-    Number(desk.guestBreakEndTime || 0) > 0 && Number(desk.guestBreakEndTime) <= at);
+    Number(desk.guestBreakEndTime || 0) > 0 && Number(desk.guestBreakEndTime)+10000 <= at);
   const ownerExpired = Boolean(desk.occupant && desk.status === 'on_break' &&
-    Number(desk.breakEndTime || 0) > 0 && Number(desk.breakEndTime) <= at);
+    Number(desk.breakEndTime || 0) > 0 && !managedActivity(desk) && Number(desk.breakEndTime)+breakGraceMs(desk) <= at);
   if (!guestExpired && !ownerExpired) return { released: [], reason: 'not_expired_or_returned' };
   // Gerçek durum transaction içinde TEKRAR doğrulanır (QR/masa devri yarışına dayanıklı).
   const guest = guestExpired ? await releaseExpiredBreak({ deskId, isGuest: true, collection, now }) : null;
@@ -192,8 +194,8 @@ export async function sweepExpiredBreaks({ collection, now = Date.now } = {}) {
   const candidates = [...byId.values()].filter(doc => {
     const d = doc.data();
     const at = now();
-    return (d.occupant && d.status === 'on_break' && Number(d.breakEndTime || 0) > 0 && Number(d.breakEndTime) <= at) ||
-      (d.guestOccupant && Number(d.guestBreakEndTime || 0) > 0 && Number(d.guestBreakEndTime) <= at);
+    return (d.occupant && d.status === 'on_break' && Number(d.breakEndTime || 0) > 0 && !managedActivity(d) && Number(d.breakEndTime)+breakGraceMs(d) <= at) ||
+      (d.guestOccupant && Number(d.guestBreakEndTime || 0) > 0 && Number(d.guestBreakEndTime)+10000 <= at);
   });
   const results = [];
   const errors = [];

@@ -45,7 +45,7 @@ async function leaderRequest(auth,action,params={}) {
   return payload.result;
 }
 
-export function LeaderDashboard({auth,leader,onExit,enableActivityPush}) {
+export function LeaderDashboard({auth,leader,onExit,onEnablePush}) {
   const [queue,setQueue]=useState([]),[history,setHistory]=useState([]);
   const [links,setLinks]=useState({});
   const [filter,setFilter]=useState(''),[selected,setSelected]=useState(null);
@@ -86,8 +86,7 @@ export function LeaderDashboard({auth,leader,onExit,enableActivityPush}) {
         {links.codeListUrl ? <a className="text-blue-700 underline inline-flex gap-1 items-center" href={links.codeListUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/> GM Özel Kod Listesi</a>:<span className="text-amber-700">Kod listesi ayarlanmamış</span>}
         <p className="w-full text-xs text-slate-500">Google belgelerine erişim, ilgili Google hesabına ayrıca verilmiş izinlere bağlıdır.</p>
       </section>
-      {enableActivityPush&&<button className={`${btn} bg-indigo-600 text-white`} onClick={async()=>{try{const token=await enableActivityPush();await leaderRequest(auth,'leader_activity_push_register',{token});setNotice('Faaliyet bildirimleri etkinleştirildi.');}catch(e){setError(e.message);}}}>Faaliyet Bildirimlerini Aç</button>}
-      <LeaderActivities call={(action,params)=>leaderRequest(auth,action,params)}/>
+      <LeaderActivities call={(action,params)=>leaderRequest(auth,action,params)} onEnablePush={async()=>{const token=await onEnablePush();return leaderRequest(auth,'leader_push_register',{token});}}/>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Metric label="İncelenecek" number={queue.filter(u=>u.formVerified && u.reviewStatus==='pending').length}/>
         <Metric label="Kontrol edilen" number={queue.filter(u=>u.reviewStatus==='reviewed').length}/>
@@ -189,7 +188,6 @@ export function AdminLeaderManager({call}) {
         <div><p className="font-bold">{leader.name}</p><p className="text-xs text-slate-500">{leader.username} · {leader.active?'Aktif':'Pasif'}</p></div>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy} className={`${btn} bg-slate-100`} onClick={()=>{setPasswordUser(passwordUser===leader.username?'':leader.username);setNewPassword('');}}>Şifre Değiştir</button>
-          <button type="button" disabled={busy} className={`${btn} ${leader.canRemoveActivities?'bg-orange-100 text-orange-800':'bg-violet-100 text-violet-800'}`} onClick={()=>perform('admin_leader_activity_remove_permission',{username:leader.username,allowed:!leader.canRemoveActivities},'Bu liderin yalnızca kendi faaliyetlerini doğrudan kaldırma yetkisi değişsin mi?')}>{leader.canRemoveActivities?'Faaliyet Silme Yetkisini Kapat':'Faaliyet Silme Yetkisi Ver'}</button>
           <button type="button" disabled={busy} className={`${btn} ${leader.active?'bg-red-100 text-red-700':'bg-green-100 text-green-700'}`} onClick={()=>perform('admin_leader_status',{username:leader.username,active:!leader.active},'Liderin panel erişimini değiştirmek istiyor musunuz?')}>{leader.active?'Pasifleştir':'Aktifleştir'}</button>
         </div>
         {passwordUser===leader.username && <div className="w-full flex flex-wrap items-end gap-2 p-2 bg-slate-50 rounded-xl">

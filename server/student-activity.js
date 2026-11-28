@@ -122,6 +122,7 @@ export function createStudentProfileWriters({ dataCollection, now = Date.now }) 
         });
         if (!details) return { saved: false, reason: 'not_expired_or_returned' };
         // İçerik sunucu tarafından oluşturulur; istemci ceza veya log metni göndermez.
+        if(desk.breakType==='activity_return'&&!isGuest)return {saved:true,reason:'activity_return_expired'};
         const digest = createHash('sha256')
           .update(`${uid}|${deskId}|${isGuest}|${details.endAt}`).digest('hex').slice(0, 32);
         const id = `MOLA-BITIS-DONUS-YOK-${digest}`;
@@ -251,7 +252,7 @@ export function createStudentProfileWriters({ dataCollection, now = Date.now }) 
           userId: uid,
           userInfo: `${String(user.name || '')}${user.specialCode ? ` (GM: ${user.specialCode})` : ''}`,
           actorFirebaseUid: uid,
-          actorId: uid, actorRole:'student',
+          actorId: uid,
           actorInfo: String(user.specialCode || 'Öğrenci'),
           deviceInfo: String(user.deviceId || '')
         });

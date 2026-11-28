@@ -46,7 +46,7 @@ export function releaseUserFromDesk(desk, userId) {
     status: desk.status === 'disabled' ? 'disabled' : 'available', occupant: null,
     ownerDeviceId: null, sessionStartTime: null, breakEndTime: null,
     breakSessionId: null, breakStartedAt: null, breakType: null,
-    breakOwnerId: null, breakDurationMinutes: null, breakMergedType:null, activityId:null, activityExtraType:null, activityLifecycle:null, breakGraceMs:null,
+    breakOwnerId: null, breakDurationMinutes: null, breakMergedType:null, activityId:null, activityExtraType:null, activityManaged:false, activityStartedAt:null, activityExtraMinutes:0,
     reportEndTime: null, reportIssuedAt: null, reportVerifiedAt: null
   });
   if (String(desk.pendingOccupant || '') === id) Object.assign(next, {

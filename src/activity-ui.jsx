@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarCheck, RefreshCw, Lock, Trash2 } from 'lucide-react';
 import { istanbulDayKey } from './break-policy.js';
+import { activityDisplayDeadline,managedActivity } from './activity-lifecycle.js';
 import { isActivityPhase } from './activity-phase.js';
 
 const btn='rounded-xl px-3 py-2 font-bold disabled:opacity-40 disabled:cursor-not-allowed';
@@ -9,7 +10,7 @@ const remaining=(at,now)=>{
   const secs=Math.max(0,Math.ceil((Number(at||0)-now)/1000));
   return `${String(Math.floor(secs/60)).padStart(2,'0')}:${String(secs%60).padStart(2,'0')}`;
 };
-async function studentActivityRequest(auth,action,params={}) {
+export async function studentActivityRequest(auth,action,params={}) {
   const user=auth?.currentUser;
   if(!user) throw new Error('Öğrenci oturumu bulunamadı.');
   const token=await user.getIdToken();
@@ -37,7 +38,6 @@ export function StudentActivityWidget({auth,user,desk,now=Date.now()}) {
   };
   if(!user?.id)return null;
   const a=data.application;
-  const approvedWaiting=a?.status==='approved'&&!a.startedAt;
   const active=a?.status==='approved' && desk?.status==='on_break' && desk?.breakType==='activity' &&
     String(desk?.breakSessionId)===`activity-${a.id}`;
   const pending=a?.status==='pending';
@@ -50,22 +50,22 @@ export function StudentActivityWidget({auth,user,desk,now=Date.now()}) {
       </div>
       <button className={`${btn} bg-indigo-600 text-white`} type="button" onClick={()=>setOpen(!open)}>{open?'Kapat':'Faaliyet'}</button>
     </div>
-    {desk?.status==='on_break'&&desk.activityLifecycle==='return'&&<p role="alert" className="font-bold text-red-800">Faaliyet sona erdi! {remaining(desk.breakEndTime,now)} içinde QR ile masanıza dönünüz. Dönmezseniz masa boşaltılır; ihlal yazılmaz.</p>}
-    {desk?.status==='on_break'&&desk.activityLifecycle==='extra'&&<p className="font-bold text-green-800">Faaliyet sona erdi. Kalan ek molanız: {remaining(desk.breakEndTime,now)}</p>}
+    {desk?.status==='on_break'&&desk.breakType==='activity_return'&&<p role="alert" className="bg-red-100 text-red-900 font-bold p-3 rounded-xl">Faaliyetiniz sona erdi. {remaining(desk.breakEndTime,now)} içinde QR ile masanıza dönünüz. Dönmezseniz masanız boşaltılır; ihlal uygulanmaz.</p>}
+    {desk?.status==='on_break'&&desk.activityId&&['short','long'].includes(desk.breakType)&&<p className="bg-green-100 p-3 rounded-xl">Faaliyet sona erdi. Ek molanız devam ediyor: {remaining(desk.breakEndTime,now)}</p>}
     {pending&&<p className="text-sm text-amber-900">Lider onayını bekleyiniz. Onay verilmeden masanızdan ayrılmayınız; normal masa kuralları devam eder.</p>}
-    {active&&<p className="text-sm text-indigo-900 font-semibold">{a.title} · Kalan süre: {remaining(desk.activityLifecycle==='running'?a.endAt:desk.breakEndTime,now)} {a.extraBreakType?'· Ek mola eklendi':''}</p>}
+    {active&&<p className="text-sm text-indigo-900 font-semibold">{a.title} · Kalan süre: {managedActivity(desk)&&!desk.activityStartedAt?'Başlatılması bekleniyor':managedActivity(desk)&&now>=activityDisplayDeadline(desk)?'Lider bitirişi bekleniyor':remaining(activityDisplayDeadline(desk),now)} {a.extraBreakType?'· Ek mola eklendi':''}</p>}
     {open&&<div className="bg-white border rounded-xl p-3 space-y-3 text-sm">
       {error&&<p role="alert" className="text-red-700">{error}</p>}
       {notice&&<p className="text-green-700">{notice}</p>}
       {a?.status==='rejected'&&<p className="text-amber-700">Önceki başvurunuz reddedildi. Açık bir faaliyete yeniden başvurabilirsiniz.</p>}
       {pending&&<p>Başvurunuz: <b>{a.title}</b> · {a.leaderName}. Onay beklerken masa aktif kalır.</p>}
-      {approvedWaiting&&<p>Başvurunuz onaylandı. Lider faaliyeti başlatana kadar masanızda kalınız.</p>}{a?.status==='approved'&&!active&&!approvedWaiting&&<p>Bugünkü faaliyet hakkınız kullanıldı. Yeni faaliyet başvurusu yapılamaz.</p>}
+      {a?.status==='approved'&&!active&&<p>Bugünkü faaliyet hakkınız kullanıldı. Yeni faaliyet başvurusu yapılamaz.</p>}
       {active&&<div className="space-y-2">
-        <p>Faaliyet 60 dakika sürer. İsterseniz mevcut 15 veya 30 dakikalık tek normal mola hakkınızı ekleyebilirsiniz. Cuma günkü 60 dakikalık mola eklenemez.</p>
+        <p>Faaliyetin planlanan süresi 60 dakikadır. Lider bitirene kadar faaliyet devam eder. İsterseniz mevcut 15 veya 30 dakikalık tek normal mola hakkınızı ekleyebilirsiniz. Cuma günkü 60 dakikalık mola eklenemez.</p>
         {a.extraBreakType?<p className="font-semibold text-indigo-700">Ek mola eklendi; aynı faaliyete ikinci mola eklenemez.</p>:
           <div className="flex flex-wrap gap-2">
-            <button disabled={busy||Number(user.breaks?.short||0)<1||Number(desk.activityLifecycle==='running'?a.endAt:desk.breakEndTime)<=now} className={`${btn} bg-amber-100 text-amber-900`} onClick={()=>run('activity_append_break',{type:'short'},'Faaliyete kısa mola hakkınız eklensin mi? Günlük 1 birleştirme hakkı kullanılacak.')}>+15 dk mola</button>
-            <button disabled={busy||Number(user.breaks?.long||0)<1||Number(desk.activityLifecycle==='running'?a.endAt:desk.breakEndTime)<=now} className={`${btn} bg-blue-100 text-blue-900`} onClick={()=>run('activity_append_break',{type:'long'},'Faaliyete uzun mola hakkınız eklensin mi? Günlük 1 birleştirme hakkı kullanılacak.')}>+30 dk mola</button>
+            <button disabled={busy||Number(user.breaks?.short||0)<1||(Number(desk.breakEndTime)<=now||(managedActivity(desk)&&desk.activityStartedAt&&now>=desk.activityStartedAt+3600000))} className={`${btn} bg-amber-100 text-amber-900`} onClick={()=>run('activity_append_break',{type:'short'},'Faaliyete kısa mola hakkınız eklensin mi? Günlük 1 birleştirme hakkı kullanılacak.')}>+15 dk mola</button>
+            <button disabled={busy||Number(user.breaks?.long||0)<1||(Number(desk.breakEndTime)<=now||(managedActivity(desk)&&desk.activityStartedAt&&now>=desk.activityStartedAt+3600000))} className={`${btn} bg-blue-100 text-blue-900`} onClick={()=>run('activity_append_break',{type:'long'},'Faaliyete uzun mola hakkınız eklensin mi? Günlük 1 birleştirme hakkı kullanılacak.')}>+30 dk mola</button>
           </div>}
       </div>}
       {!pending&&!used&&desk?.status==='occupied'&&<div className="space-y-2">
@@ -81,22 +81,23 @@ export function StudentActivityWidget({auth,user,desk,now=Date.now()}) {
     </div>}
   </div>;
 }
-export function LeaderActivities({call}) {
-  const [data,setData]=useState({activities:[],applications:[]}),[title,setTitle]=useState(''),[startTime,setStartTime]=useState('14:00');
-  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+export function LeaderActivities({call,onEnablePush}) {
   const [clock,setClock]=useState(Date.now());
   useEffect(()=>{const t=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(t);},[]);
+  const [data,setData]=useState({activities:[],applications:[]}),[title,setTitle]=useState(''),[startTime,setStartTime]=useState('14:00');
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const load=async()=>{try{setData(await call('leader_activity_list'));}catch(e){setError(e.message);}};
-  useEffect(()=>{load();},[]);
+  useEffect(()=>{load();const t=setInterval(load,30000);return()=>clearInterval(t);},[]);
   const run=async(action,params,confirmText)=>{
     if(confirmText&&!window.confirm(confirmText))return;
     setBusy(true);setError('');setNotice('');
-    try{await call(action,params);setNotice('İşlem kaydedildi.');await load();}
+    try{const result=await call(action,params);setNotice(result?.results?`${result.results.filter(x=>x.ok).length} başarılı, ${result.results.filter(x=>!x.ok).length} başarısız. ${result.results.filter(x=>!x.ok).map(x=>x.message).join(' ')}`:'İşlem kaydedildi.');await load();}
     catch(e){setError(e.message);}finally{setBusy(false);}
   };
   return <section className="bg-white border rounded-2xl p-5 space-y-4">
     <div className="flex justify-between gap-2"><h2 className="font-black text-lg flex items-center gap-2"><CalendarCheck/> Faaliyet Oluştur / Etkinlik Onay</h2><button className={`${btn} bg-slate-100`} onClick={load} disabled={busy}><RefreshCw size={16}/></button></div>
     {error&&<p role="alert" className="text-red-700">{error}</p>}{notice&&<p className="text-green-700">{notice}</p>}
+    <button type="button" className={`${btn} bg-indigo-100 text-indigo-900`} onClick={async()=>{try{await onEnablePush();setNotice("Lider bildirimleri kaydedildi.");}catch(e){setError(e.message);}}}>Cihaz Bildirimlerini Aç</button>
     <form className="flex flex-wrap gap-2 items-end" onSubmit={e=>{e.preventDefault();run('leader_activity_create',{title,startTime});setTitle('');}}>
       <label className="flex-1 min-w-[180px] text-sm font-semibold">Faaliyet adı<input className="w-full border rounded-lg p-2 mt-1" required minLength={3} maxLength={100} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Robotik Kodlama Atölyesi"/></label>
       <label className="text-sm font-semibold">Başlangıç saati<input type="time" className="w-full border rounded-lg p-2 mt-1" value={startTime} onChange={e=>setStartTime(e.target.value)} required/></label>
@@ -104,16 +105,22 @@ export function LeaderActivities({call}) {
     </form>
     {data.activities.map(activity=>{
       const rows=data.applications.filter(a=>a.activityId===activity.id);
+      const pending=rows.filter(a=>a.status==='pending').map(a=>a.id);
+      const elapsed=activity.startedAt?clock-activity.startedAt:0;
       return <div key={activity.id} className="border rounded-xl p-3 space-y-3">
         <div className="flex justify-between gap-2 flex-wrap"><div><b>{activity.title}</b><p className="text-xs text-slate-500">{activity.startTime} · Onay: {activity.approvedCount} · Bekleyen: {activity.pendingCount}</p></div>
-          <div className="flex gap-2 flex-wrap"><button disabled={busy||activity.status!=='open'||activity.pendingCount>0} className={`${btn} bg-slate-800 text-white flex items-center gap-1`} onClick={()=>run('leader_activity_close',{activityId:activity.id},'Yeni başvurular kapatılsın mı? Onaylı öğrencilerin süreleri devam edecek.')}><Lock size={15}/>{activity.status==='closed'?'Başvurular Kapalı':'Başvuruları Kapat'}</button>
-          <button type="button" disabled={busy||activity.status==='removed'||activity.removalRequest?.status==='pending'} className={`${btn} bg-red-100 text-red-800 flex items-center gap-1`} onClick={()=>{const reason=window.prompt('Faaliyetin kaldırılma gerekçesi (ana yönetici onaylayacak):');if(reason!==null&&reason.trim().length>=5)run((activity.lifecycleVersion===2||data.canRemoveActivities) ? 'leader_activity_remove' : 'leader_activity_remove_request',{activityId:activity.id,reason:reason.trim()},(activity.lifecycleVersion===2||data.canRemoveActivities) ? 'Faaliyet kayıt geçmişi korunarak doğrudan kaldırılsın mı? Aktif öğrenci süreleri devam edecek.' : 'Kaldırma isteği ana yönetici paneline gönderilsin mi? Öğrencilerin aktif süreleri etkilenmeyecek.');else if(reason!==null)setError('En az 5 karakter gerekçe yazınız.');}}><Trash2 size={15}/>{activity.removalRequest?.status==='pending'?'Yönetici Onayı Bekleniyor':((activity.lifecycleVersion===2||data.canRemoveActivities)?'Faaliyeti Kaldır':'Kaldırma Talebi')}</button></div></div>
-        {activity.lifecycleVersion===2&&<div className="flex flex-wrap gap-2 items-center">{!activity.startedAt&&!activity.endedAt&&<button disabled={busy||activity.pendingCount>0||!activity.approvedCount} className={`${btn} bg-indigo-600 text-white`} onClick={()=>run('leader_activity_start',{activityId:activity.id},'Ortak 60 dakikalık faaliyet başlatılsın mı?')}>Faaliyeti Başlat</button>}{activity.startedAt&&!activity.endedAt&&<><b className="text-xl tabular-nums">{clock>=activity.startedAt+3600000?'+'+remaining(clock,activity.startedAt+3600000):remaining(activity.startedAt+3600000,clock)}</b><span>{clock>=activity.startedAt+3600000?'Süre doldu; faaliyeti bitiriniz.':clock>=activity.startedAt+3300000?'5 dakika kaldı':clock>=activity.startedAt+3000000?'10 dakika kaldı':'Faaliyet sürüyor'}</span><button disabled={busy} className={`${btn} bg-red-600 text-white`} onClick={()=>run('leader_activity_finish',{activityId:activity.id},'Faaliyet bitirilsin mi? Öğrencilerin kalan molaları korunacak.')}>Faaliyeti Bitir</button></>}</div>}
+          <div className="flex gap-2 flex-wrap">{activity.lifecycleVersion===2&&!activity.startedAt&&!activity.finishedAt&&activity.status!=='removed'&&<button disabled={busy||activity.pendingCount>0} className={`${btn} bg-green-700 text-white`} onClick={()=>run('leader_activity_start',{activityId:activity.id},'Başvurular kapanacak ve ortak 60 dakika başlayacak. Onaylıyor musunuz?')}>Faaliyeti Başlat</button>}
+          {!activity.finishedAt&&activity.status!=='removed'&&<button disabled={busy||activity.pendingCount>0} className={`${btn} bg-red-700 text-white`} onClick={()=>run('leader_activity_finish',{activityId:activity.id},'Faaliyet bitirilsin mi? Öğrencilerin dönüş veya ek mola süreleri başlayacak.')}>Faaliyeti Bitir</button>}
+          <button disabled={busy||activity.status!=='open'||activity.pendingCount>0} className={`${btn} bg-slate-800 text-white flex items-center gap-1`} onClick={()=>run('leader_activity_close',{activityId:activity.id},'Yeni başvurular kapatılsın mı? Onaylı öğrencilerin süreleri devam edecek.')}><Lock size={15}/>{activity.status!=='open'?'Başvurular Kapalı':'Başvuruları Kapat'}</button>
+          <button type="button" disabled={busy||activity.status==='removed'||activity.pendingCount>0} className={`${btn} bg-red-100 text-red-800`} onClick={()=>{const reason=window.prompt('Faaliyetin kaldırılma gerekçesi:');if(reason!==null&&reason.trim().length>=5)run('leader_activity_remove',{activityId:activity.id,reason:reason.trim()},'Faaliyet sonlandırılarak arşivlensin mi?');else if(reason!==null)setError('En az 5 karakter gerekçe yazınız.');}}>Faaliyeti Kaldır</button></div></div>
+        {activity.startedAt&&!activity.finishedAt&&activity.status!=='removed'&&<div role="status" className="rounded-xl bg-indigo-50 p-3 font-bold">{elapsed>=3600000?'Uzama: +'+remaining(clock+elapsed-3600000,clock):'Kalan: '+remaining(activity.startedAt+3600000,clock)} {elapsed>=4200000?'· Faaliyet 10 dakika uzadı.':elapsed>=3600000?'· Süre doldu.':elapsed>=3300000?'· 5 dakika kaldı.':elapsed>=3000000?'· 10 dakika kaldı.':''}</div>}
+        {activity.finishedAt&&<p className="text-green-800">Bitiş: {fmt(activity.finishedAt)}</p>}
+        {pending.length>0&&<div className="flex gap-2"><button disabled={busy} className={`${btn} bg-green-100`} onClick={()=>run('leader_activity_bulk',{applicationIds:pending,decision:'approve'},'Tüm bekleyen başvurular onaylansın mı?')}>Tümünü Onayla</button><button disabled={busy} className={`${btn} bg-red-100`} onClick={()=>run('leader_activity_bulk',{applicationIds:pending,decision:'reject'},'Tüm bekleyen başvurular reddedilsin mi?')}>Tümünü Reddet</button></div>}
         {activity.status==='removed'&&<p className="text-sm text-red-700">Bu faaliyet kaldırıldı; kayıt ve onay geçmişi korundu.</p>}
         {activity.removalRequest?.status==='rejected'&&<p className="text-sm text-amber-700">Önceki kaldırma talebi yönetici tarafından reddedildi.</p>}
         {activity.pendingCount>0&&<p className="text-amber-800 text-sm">Başvuruları kapatmadan önce bekleyen öğrencileri onaylayın veya reddedin.</p>}
         {rows.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"><span><b>{a.studentName}</b> · GM: {a.studentCode} · Masa {a.deskId} · {a.status==='pending'?'Onay Bekliyor':a.status==='approved'?'Faaliyette / Onaylandı':'Reddedildi'}</span>
-          {a.status==='pending'&&<div className="flex gap-2"><button className={`${btn} bg-red-100 text-red-700`} disabled={busy} onClick={()=>run('leader_activity_decide',{applicationId:a.id,decision:'reject'},'Başvuru reddedilsin mi?')}>Reddet</button><button className={`${btn} bg-green-600 text-white`} disabled={busy} onClick={()=>run('leader_activity_decide',{applicationId:a.id,decision:'approve'},activity.lifecycleVersion===2?'Başvuru onaylansın mı? Süre faaliyeti başlatınca çalışacak.':'Onayla dediğiniz anda 60 dakika başlayacak. Öğrenci faaliyete hazır mı?')}>Onayla</button></div>}
+          {a.status==='pending'&&<div className="flex gap-2"><button className={`${btn} bg-red-100 text-red-700`} disabled={busy} onClick={()=>run('leader_activity_decide',{applicationId:a.id,decision:'reject'},'Başvuru reddedilsin mi?')}>Reddet</button><button className={`${btn} bg-green-600 text-white`} disabled={busy} onClick={()=>run('leader_activity_decide',{applicationId:a.id,decision:'approve'},'Öğrencinin başvurusu onaylansın mı? Yeni faaliyetlerde ortak sayaç Faaliyeti Başlat işlemiyle başlar.')}>Onayla</button></div>}
         </div>)}
       </div>;
     })}
@@ -135,12 +142,12 @@ export function AdminActivities({call}) {
     {error&&<p role="alert" className="text-red-700">{error}</p>}{notice&&<p className="text-green-700">{notice}</p>}
     <p className="text-sm text-slate-600">Tüm liderler ve öğrenciler · Bugünün faaliyetleri. Kayıtlar silinmez.</p>
     <div className="grid sm:grid-cols-3 gap-2">{[['Faaliyet',data.activities.length],['Onaylanan',data.applications.filter(a=>a.status==='approved').length],['Bekleyen',data.applications.filter(a=>a.status==='pending').length]].map(([label,value])=><div key={label} className="bg-slate-50 rounded-xl p-3"><b className="text-2xl">{value}</b><p className="text-xs text-slate-600">{label}</p></div>)}</div>
-    {data.activities.map(a=><div key={a.id} className="border rounded-xl p-3 space-y-2"><b>{a.title}</b> · {a.leaderName} · {a.startTime} · {a.status==='open'?'Başvuru Açık':a.status==='removed'?'Kaldırıldı':'Başvuru Kapalı'}
+    {data.activities.map(a=><div key={a.id} className="border rounded-xl p-3 space-y-2"><b>{a.title}</b> · {a.leaderName} · {a.startTime} · {a.status==='open'?'Başvuru Açık':a.status==='removed'?'Kaldırıldı':a.status==='finished'?'Tamamlandı':a.startedAt?'Aktif':'Başvuru Kapalı'}
       <p className="text-sm">Onaylanan: {a.approvedCount} · Bekleyen: {a.pendingCount} · Reddedilen: {a.rejectedCount}</p>
-      {a.removalRequest?.status==='pending'&&<div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2"><b>Kaldırma onayı bekleniyor</b><p className="text-sm">Talep eden: {a.removalRequest.leaderName} · Gerekçe: {a.removalRequest.reason}</p><div className="flex flex-wrap gap-2"><button className={`${btn} bg-red-700 text-white`} disabled={busy||a.pendingCount>0} onClick={()=>adminAction('admin_activity_remove_decide',{activityId:a.id,decision:'approve'},'Faaliyet listeden kaldırılacak. Aktif öğrencilerin sayaçları ve geçmiş kayıtları korunacak. Onaylıyor musunuz?')}>Kaldırmayı Onayla</button><button className={`${btn} bg-slate-200`} disabled={busy} onClick={()=>adminAction('admin_activity_remove_decide',{activityId:a.id,decision:'reject'},'Liderin kaldırma talebi reddedilsin mi?')}>Talebi Reddet</button></div>{a.pendingCount>0&&<p className="text-xs text-amber-800">Önce bekleyen başvurular sonuçlandırılmalı.</p>}</div>}
-      {a.lifecycleVersion===2&&!a.endedAt&&<button disabled={busy||a.pendingCount>0} className={`${btn} bg-red-600 text-white`} onClick={()=>adminAction('admin_activity_finish',{activityId:a.id},'Faaliyet bitirilsin mi?')}>Yönetici Olarak Bitir</button>}
+      {a.removalRequest?.status==='pending'&&<div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2"><b>Kaldırma onayı bekleniyor</b><p className="text-sm">Talep eden: {a.removalRequest.leaderName} · Gerekçe: {a.removalRequest.reason}</p><div className="flex flex-wrap gap-2"><button className={`${btn} bg-red-700 text-white`} disabled={busy||a.pendingCount>0} onClick={()=>adminAction('admin_activity_remove_decide',{activityId:a.id,decision:'approve'},'Faaliyet listeden kaldırılacak. Öğrencilerin ek mola ve dönüş hakları korunacak. Onaylıyor musunuz?')}>Kaldırmayı Onayla</button><button className={`${btn} bg-slate-200`} disabled={busy} onClick={()=>adminAction('admin_activity_remove_decide',{activityId:a.id,decision:'reject'},'Liderin kaldırma talebi reddedilsin mi?')}>Talebi Reddet</button></div>{a.pendingCount>0&&<p className="text-xs text-amber-800">Önce bekleyen başvurular sonuçlandırılmalı.</p>}</div>}
+      {a.status!=='removed'&&!a.finishedAt&&<button disabled={busy||a.pendingCount>0} className={`${btn} bg-red-700 text-white`} onClick={()=>adminAction('admin_activity_finish',{activityId:a.id},'Faaliyet yönetici tarafından bitirilsin mi?')}>Yönetici Olarak Bitir</button>}
       {a.status!=='removed'&&<button type="button" className={`${btn} bg-red-100 text-red-800 flex items-center gap-1`} disabled={busy||a.pendingCount>0} onClick={()=>{const reason=window.prompt('Yönetici kaldırma gerekçesi:');if(reason!==null&&reason.trim().length>=5)adminAction('admin_activity_remove',{activityId:a.id,reason:reason.trim()},'Bu faaliyet kayıtları silinmeden listeden kaldırılacak. Onaylıyor musunuz?');else if(reason!==null)setError('En az 5 karakter gerekçe yazınız.');}}><Trash2 size={15}/> Yönetici Olarak Kaldır</button>}
-      {a.status==='removed'&&<p className="text-sm text-red-700">Kaldırıldı · {fmt(a.removedAt)} · {a.removedBy}. Onaylı öğrencilerin oturumları ve işlem geçmişi korunur.</p>}
+      {a.status==='removed'&&<p className="text-sm text-red-700">Kaldırıldı · {fmt(a.removedAt)} · {a.removedBy}. İşlem geçmişi ve öğrenci dönüş hakları korunur.</p>}
       {data.applications.filter(x=>x.activityId===a.id).map(x=><div key={x.id} className="text-xs border-t py-2">{x.studentName} · GM {x.studentCode} · Masa {x.deskId} · {x.status} · Onaylayan: {x.decidedBy||'—'} · Onay: {fmt(x.decidedAt)} · Bitiş: {fmt(x.endAt)} · Ek mola: {x.extraBreakType||'Yok'}</div>)}
     </div>)}
     <h3 className="font-bold">Son işlem geçmişi</h3>

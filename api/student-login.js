@@ -1,3 +1,4 @@
+import { recordServerOperation } from '../server/management-v2.js';
 import { createHash } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { adminApp, dataCollection } from '../server/firebase-admin.js';
@@ -23,8 +24,10 @@ const handler = createStudentLoginHandler({
       return { id: snapshot.id, user: snapshot.data(), deleted: deleted.exists };
     }));
   },
-  createCustomToken(uid, claims) {
-    return getAuth(adminApp()).createCustomToken(uid, claims);
+  async createCustomToken(uid, claims) {
+    const token=await getAuth(adminApp()).createCustomToken(uid, claims);
+    await recordServerOperation(dataCollection,{action:'login',actorId:uid,actorRole:'student',userId:uid});
+    return token;
   },
   async isRateLimited(req, specialCode) {
     const mode=req.body?.action==='form_status'?'status':'login';
