@@ -1,3 +1,4 @@
+import { readMaintenance } from './maintenance-mode.js';
 import { randomUUID, createHash } from 'node:crypto';
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const validId=id=>typeof id==='string'&&id.length>0&&id.length<=180&&!id.includes('/');
@@ -27,13 +28,13 @@ export async function replyFeedback(collection,input,adminId){
     if(changedReply&&a.userId)tx.create(collection('sgmBreakPushOutbox').doc(eventId),{eventId,userId:a.userId,deskId:0,releasedAt:at,status:'pending',attempts:0,leaseUntil:0,nextAttemptAt:at,customTitle:'Dilek / şikayetinize yanıt geldi',customBody:'Yanıtınızı öğrenci panelinden görüntüleyebilirsiniz.'});return {updated:true};});
 }
 export async function registerLeaderPush(collection,leader,input){const token=input.token;if(typeof token!=='string'||token.length<20||token.length>4096)throw fail('Geçersiz bildirim anahtarı.');const r=collection('sgmLeaders').doc(leader.username);await r.firestore.runTransaction(async tx=>{const s=await tx.get(r);if(!s.exists||!s.data().active)throw fail('Lider hesabı kapalı.',403);tx.update(r,{pushTokens:[token,...(s.data().pushTokens||[]).filter(t=>t!==token)].slice(0,5)});});return {registered:true};}
-export async function queueLeaderReminders(collection,now=Date.now){
+export async function queueLeaderReminders(collection,now=Date.now,maintenanceGuard=false){
   const at=now(),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date(at));
   const col=collection('sgmActivities'),rows=await col.where('day','==',day).get();let queued=0;
   for(const row of rows.docs){const a=row.data();if(a.lifecycleVersion!==2||!a.startedAt||a.finishedAt||a.status!=='closed')continue;
     const due=[50,55,60,70].filter(m=>at>=a.startedAt+m*60000).at(-1);if(!due||(a.reminderMinutes||[]).includes(due))continue;
     const eventId=`activity-reminder-${row.id}-${due}`;
-    const didQueue=await col.firestore.runTransaction(async tx=>{const fresh=await tx.get(col.doc(row.id)),v=fresh.data();if(!fresh.exists||v.finishedAt||v.status!=='closed'||(v.reminderMinutes||[]).includes(due))return false;
+    const didQueue=await col.firestore.runTransaction(async tx=>{if(maintenanceGuard&&(await readMaintenance(tx,collection)).frozen===true)return false;const fresh=await tx.get(col.doc(row.id)),v=fresh.data();if(!fresh.exists||v.finishedAt||v.status!=='closed'||(v.reminderMinutes||[]).includes(due))return false;
       tx.update(col.doc(row.id),{reminderMinutes:[...new Set([...(v.reminderMinutes||[]),...[50,55,60,70].filter(m=>m<=due)])]});
       tx.create(collection('sgmBreakPushOutbox').doc(eventId),{eventId,userId:v.leaderId,targetRole:'leader',activityId:row.id,deskId:0,releasedAt:at,status:'pending',attempts:0,leaseUntil:0,nextAttemptAt:at,customTitle:v.title,customBody:due===50?'Faaliyetin bitmesine 10 dakika kaldı.':due===55?'Faaliyetin bitmesine 5 dakika kaldı.':due===60?'60 dakika doldu. Faaliyeti bitirmeyi unutmayınız.':'Faaliyet 10 dakika uzadı. Faaliyeti bitirmeyi unutmayınız.'});return true;});if(didQueue)queued++;
   }return {queued};

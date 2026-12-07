@@ -14,6 +14,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/artifacts/$(appId)/public/data/sgmAdminSessions/active).data.sessionId == request.auth.token.adminSessionId;
     }
 
+    function libraryFrozen(appId) {
+      return exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/sgmConfig/maintenance) &&
+        get(/databases/$(database)/documents/artifacts/$(appId)/public/data/sgmConfig/maintenance).data.frozen == true;
+    }
     function isStudent(userId) {
       return signedIn()
         && request.auth.token.role == 'student'
@@ -35,8 +39,8 @@ service cloud.firestore {
     match /artifacts/{appId}/public/data/sgmLeaderLoginAttempts/{id} { allow read, write: if false; }
 
     match /artifacts/{appId}/public/data/sgmConfig/{documentId} {
-      allow read: if signedIn();
-      allow write: if isAdminFor(appId);
+      allow read: if signedIn() && (documentId != 'reservationPolicy' || isAdminFor(appId));
+      allow write: if isAdminFor(appId) && !libraryFrozen(appId) && !(documentId in ['maintenance', 'reservationPolicy']);
     }
 
     // Mevcut oturum ve mola alanları yalnızca güvenilir Admin SDK API'leri
@@ -59,7 +63,7 @@ service cloud.firestore {
         'activeDeskId', 'activeDeskRole', 'pendingDeskId',
         'pendingDeskDeadline', 'adminDeskOverrideDeskId',
         'adminDeskOverrideSessionStart', 'lastBreakSession', 'lastAutoBreakRelease',
-        'lastActiveTime', 'gmDeskAccessAt', 'deskReleasedAt', 'deskReclaimDeskId',
+        'lastActiveTime', 'maintenanceWorkPause', 'gmDeskAccessAt', 'deskReleasedAt', 'deskReclaimDeskId',
         'deskReclaimAllowedAt', 'activityUsedDay', 'mergeDay', 'mergeCount'
       ]);
     }
@@ -80,18 +84,18 @@ service cloud.firestore {
 
     match /artifacts/{appId}/public/data/sgmDesks/{deskId} {
       allow read: if signedIn();
-      allow create: if isAdminFor(appId) &&
+      allow create: if isAdminFor(appId) && !libraryFrozen(appId) &&
         request.resource.data.status == 'available' &&
         request.resource.data.occupant == null;
-      allow update: if isAdminFor(appId) && !deskSessionMutation();
+      allow update: if isAdminFor(appId) && !libraryFrozen(appId) && !deskSessionMutation();
       allow delete: if false;
     }
 
     match /artifacts/{appId}/public/data/sgmUsers/{userId} {
       allow get: if isAdminFor(appId) || isStudent(userId);
       allow list: if isAdminFor(appId);
-      allow create, delete: if isAdminFor(appId);
-      allow update: if isAdminFor(appId) && !userSessionMutation() && !userAccountPermissionMutation();
+      allow create, delete: if isAdminFor(appId) && !libraryFrozen(appId);
+      allow update: if isAdminFor(appId) && !libraryFrozen(appId) && !userSessionMutation() && !userAccountPermissionMutation();
     }
 
     match /artifacts/{appId}/public/data/sgmMessages/{userId} {
@@ -107,9 +111,10 @@ service cloud.firestore {
         'sgmLeaders', 'sgmLeaderAudit', 'sgmLeaderConfig',
         'sgmFormSubmissions', 'sgmLeaderLoginAttempts', 'sgmRegistrationEmails', 'sgmRegistrationDevices', 'sgmDeviceChangeRequests', 'sgmFormEmails',
         'sgmActivities', 'sgmActivityApplications', 'sgmActivityAudit', 'sgmBreakPushOutbox',
-        'sgmUsers', 'sgmDesks', 'sgmMessages', 'sgmConfig', 'sgmAdminSessions'
+        'sgmUsers', 'sgmDesks', 'sgmMessages', 'sgmConfig', 'sgmAdminSessions', 'sgmReservationCounters'
       ];
     }
+    match /artifacts/{appId}/public/data/sgmReservationCounters/{id} { allow read, write: if false; }
     match /artifacts/{appId}/public/data/sgmAdminSessions/{id} {
       allow read: if isAdminFor(appId);
       allow write: if false;

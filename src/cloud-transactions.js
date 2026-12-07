@@ -18,7 +18,8 @@ export function createCloudActions({
   isRestricted,
   lostDeskToday,
   applyViolationPolicy,
-  now = Date.now
+  now = Date.now,
+  reservationControl = false
 }) {
   const userRef = id => ref('sgmUsers', id);
   const deskRef = id => ref('sgmDesks', id);
@@ -208,6 +209,30 @@ export function createCloudActions({
         throw new Error('Masa başka bir öğrenci için rezerve edildi.');
       }
 
+      let counterRef, counterPatch;
+      if (reservationControl) {
+        counterRef = ref('sgmReservationCounters', userId);
+        const [counterSnap, policySnap] = await Promise.all([tx.get(counterRef), tx.get(ref('sgmConfig','reservationPolicy'))]);
+        const saved = snapshotExists(counterSnap) ? counterSnap.data() : {};
+        const counts = saved.day === dayKey() ? {...saved.counts} : {};
+        const key = String(deskId);
+        const rawLimit = policySnap.data()?.limit;
+        const limit = Number.isSafeInteger(rawLimit) && rawLimit >= 1 && rawLimit <= 100 ? rawLimit : 3;
+        const existing = desk.pendingOccupant === userId && Number(desk.pendingDeskDeadline)>now();
+        const legacy = desk.pendingOccupant === userId && Number(desk.pendingDeskDeadline)>0 && dayKey(new Date(Number(desk.pendingDeskDeadline)-300000))===dayKey();
+        if (mode === 'reserve') {
+          // Legacy active reservation is counted when first observed, without changing its deadline.
+          const count = Math.max(0, Number(counts[key]) || 0, existing || legacy ? 1 : 0);
+          if (!existing && count >= limit) {
+            // Denied request and its audit event commit together; no student/desk writes.
+            const at=now(), id=`reservation-limit-${userId}-${deskId}-${Math.floor(at/60000)}`;
+            tx.set(ref('sgmAudit',id),{id,time:at,type:'REZERVASYON_LIMITI_ASILDI',message:`Masa ${deskId}: rezervasyon sınırı aşıldı (${count}/${limit}). İhlal uygulanmadı.`,actorId:userId,actorRole:'student',userId,deskId:Number(deskId),success:false,penaltyFree:true,detail:`${count}/${limit}`},{merge:true});
+            return {reservationRejected:true};
+          }
+          counts[key] = existing ? count : count+1;
+          counterPatch = {day:dayKey(),counts};
+        } else counterPatch = {day:dayKey(),counts:{}};
+      }
       let deadline = Number(desk.pendingDeskDeadline || 0);
       let nextDesk;
       let nextUser;
@@ -270,6 +295,7 @@ export function createCloudActions({
         tx.set(userRef(userId), nextUser);
       }
 
+      if (counterRef && counterPatch) tx.set(counterRef,counterPatch);
       tx.set(lockRef, {
         userId,
         deskId: Number(deskId),
@@ -281,7 +307,7 @@ export function createCloudActions({
     });
 
   return {
-    reserve: input => reserveOrClaim('reserve', input),
+    reserve: async input => { const result=await reserveOrClaim('reserve',input); if(result?.reservationRejected)throw Object.assign(new Error('Şu anda bu masaya rezervasyon yapamazsınız. Lütfen başka bir masa seçiniz.'),{code:'reservation_limit'});return result; },
 
     claim: input => reserveOrClaim('claim', input),
 
@@ -334,7 +360,7 @@ export function createCloudActions({
           60 *
           1000;
 
-        if (!activityCooldownExempt(user,deskId) && at - Number(user.lastActiveTime || 0) < requiredWorkMs) {
+        if (!activityCooldownExempt(user,deskId) && at - Number(user.lastActiveTime || 0) - (Number(user.maintenanceWorkPause?.anchor)===Number(user.lastActiveTime)?Number(user.maintenanceWorkPause?.ms)||0:0) < requiredWorkMs) {
           throw new Error(
             'Mola kullanabilmek için gerekli aktif çalışma süresi dolmadı.'
           );
@@ -1072,6 +1098,12 @@ export function createCloudActions({
         if (!mode || !userId) return null;
 
         const u = await tx.get(userRef(userId));
+        let legacyCounter;
+        if(reservationControl && mode==='reservation' && snapshotExists(u) && dayKey(new Date(Number(deadline)-300000))===dayKey()) {
+          const counterRef=ref('sgmReservationCounters',userId), saved=(await tx.get(counterRef)).data()||{};
+          const counts=saved.day===dayKey()?{...saved.counts}:{};
+          if(!counts[String(deskId)]) legacyCounter={ref:counterRef,patch:{day:dayKey(),counts:{...counts,[String(deskId)]:1}}};
+        }
 
         // Yönetici onayından ÖNCE başlatılan gecikmiş ihbar, onaydan sonra
         // ceza verip yeni/aktif masa oturumunu düşüremez.
@@ -1135,6 +1167,7 @@ export function createCloudActions({
           };
         }
 
+        if(legacyCounter)tx.set(legacyCounter.ref,legacyCounter.patch);
         tx.set(deskRef(deskId), nextDesk);
 
         if (nextUser && json(nextUser) !== json(u.data())) {

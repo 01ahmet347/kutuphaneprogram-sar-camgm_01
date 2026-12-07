@@ -1,3 +1,4 @@
+import { MaintenancePanel, FrozenOverlay } from './src/maintenance-ui.jsx';
 import { activityCooldownExempt,managedActivity,breakGraceMs } from './src/activity-lifecycle.js';
 import { AuditCenter, ActivityHistory, FeedbackHistory, FeedbackReply } from './src/management-ui.jsx';
 import { isActivityPhase } from './src/activity-phase.js';
@@ -61,7 +62,7 @@ import { requestStudentDesk } from './src/desk-request.js';
 import { isIstanbulAfterClose, lastConfiguredClosingAt } from './src/closing-visibility.js';
 import { reservationSelection } from './src/reservation-clock.js';
 import { mergeAccountApproval } from './src/approval-merge.js';
-import { violationPolicyPatch, countRecentUnpardonedViolations } from './src/restriction-policy.js';
+import { violationPolicyPatch, countRecentUnpardonedViolations, activeViolationExpiryDates } from './src/restriction-policy.js';
 import { allowedBreakCount, allowedBreakDuration, isHourlyBreakAvailable, istanbulDayKey } from './src/break-policy.js';
 import { createCloudActions } from './src/cloud-transactions.js';
 import { APP_VERSION, APP_UPDATED_AT, BUILD_COMMIT } from './src/version.js';
@@ -1151,6 +1152,14 @@ function MainApp() {
 
   const [currentUser, setCurrentUser] = useState(null);
   const [now, setNow] = useState(Date.now());
+  const [maintenanceState,setMaintenanceState] = useState({frozen:false});
+  const maintenanceStateRef=useRef({frozen:false});
+  useEffect(()=>{
+    if(!db||!fbUser) return;
+    return onSnapshot(doc(db,'artifacts',appId,'public','data','sgmConfig','maintenance'),snap=>{
+      const state=snap.exists()?snap.data():{frozen:false};maintenanceStateRef.current=state;setMaintenanceState(state);
+    },()=>{});
+  },[fbUser?.uid]);
   const [serverTimeOffsetMs, setServerTimeOffsetMs] = useState(0);
   const [serverClockVerified, setServerClockVerified] = useState(false);
   useEffect(() => {
@@ -1600,7 +1609,7 @@ function MainApp() {
   };
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (maintenanceStateRef.current.frozen || !currentUser) return;
     const safeUsers = Array.isArray(users) ? users : [];
     const myUser = safeUsers.find(u => u.id === currentUser.id);
     const safeDesks = Array.isArray(desks) ? desks : [];
@@ -4032,7 +4041,7 @@ function MainApp() {
   const closeMessage = () => setModal(prev => ({ ...prev, isOpen: false }));
 
   const settleCloudExpiry = async deskId => {
-    if (expiredDeskJobsRef.current.has(deskId) || !fbUser || !navigator.onLine || Date.now() < quotaBackoffUntilRef.current || !checkLibraryOpen()) return;
+    if (maintenanceStateRef.current.frozen || expiredDeskJobsRef.current.has(deskId) || !fbUser || !navigator.onLine || Date.now() < quotaBackoffUntilRef.current || !checkLibraryOpen()) return;
     expiredDeskJobsRef.current.add(deskId);
     try {
       const result = adminAuthorized
@@ -4067,6 +4076,7 @@ function MainApp() {
       
       const currentTime = Date.now();
       setNow(currentTime);
+      if(maintenanceStateRef.current.frozen) return;
 
       const d = new Date();
       const currentHourMin = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
@@ -4735,7 +4745,7 @@ function MainApp() {
   };
 
   useEffect(() => {
-    if (!currentUser || !selectedDeskId || !deskSelectionDeadline || deskCancellationRef.current) return;
+    if (maintenanceStateRef.current.frozen || !currentUser || !selectedDeskId || !deskSelectionDeadline || deskCancellationRef.current) return;
     if (db) {
       if (!serverClockVerified || now + serverTimeOffsetMs < deskSelectionDeadline) return;
       // Sunucu gerçek süreyi doğrulamadan hiçbir rezervasyon iptal edilmez.
@@ -4762,7 +4772,7 @@ function MainApp() {
 
   // Sunucuda kayıtlı rezervasyonu sayfa yenilemesi veya gecikmiş snapshot sonrasında tekrar göster.
   useEffect(() => {
-    if (!db || !currentUser?.id || !isDataLoaded || !serverClockVerified ||
+    if (maintenanceStateRef.current.frozen || !db || !currentUser?.id || !isDataLoaded || !serverClockVerified ||
         deskActionInFlightRef.current || deskCancellationRef.current) return;
     const user = users.find(u => u.id === currentUser.id);
     const pending = reservationSelection(user, desks, now + serverTimeOffsetMs);
@@ -5667,7 +5677,7 @@ function MainApp() {
     }
     if (secondType && !db) return showMessage('Bağlantı Gerekli', 'Mola birleştirme yalnızca sunucu bağlantısıyla yapılır.', 'warning');
 
-    const lastActive = Number(myUser.lastActiveTime || 0);
+    const lastActive = Number(myUser.lastActiveTime || 0) + (Number(myUser.maintenanceWorkPause?.anchor)===Number(myUser.lastActiveTime)?Number(myUser.maintenanceWorkPause?.ms)||0:0);
     // Peş peşe mola kullanımını engelle: her mola arasında en az 30 dk aktif çalışma zorunlu.
     // Yönetici daha yüksek bir değer belirlerse o değer uygulanır; 30 dakikanın altına düşmez.
     const configuredCooldown = Number.isFinite(Number(settings.breakCooldown)) ? Number(settings.breakCooldown) : 30;
@@ -6717,6 +6727,7 @@ function MainApp() {
         </div>
 
         <p className="text-xs font-semibold text-slate-600">Son 7 gündeki ihlal: {countRecentUnpardonedViolations(user)}</p>
+        {adminAuthorized&&<section className="border rounded-xl p-3 space-y-2"><b>Haftalık ihlal sıfırlanma tarihleri</b>{activeViolationExpiryDates(user,now).length===0?<p>Aktif haftalık ihlal yok.</p>:activeViolationExpiryDates(user,now).map((v,i)=><div key={`${v.at}-${i}`} className="text-sm"><p>İhlal: {new Date(v.at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</p><p>Sıfırlanma: {new Date(v.expiresAt).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</p></div>)}{Number(user.restrictedUntil)>now&&<p className="text-sm">Kısıtlama bitişi: {new Date(Number(user.restrictedUntil)).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})}</p>}</section>}
         <form
           key={`admin-user-edit-${user.id}`}
           onSubmit={async (e) => {
@@ -7074,7 +7085,7 @@ function MainApp() {
   });
   const breakExpiryAttemptsRef = useRef(new Map());
   useEffect(() => {
-    if (view !== 'student_dash' || !isDataLoaded || !fbUser || adminAuthorized || !expiredBreak) return;
+    if (maintenanceStateRef.current.frozen || view !== 'student_dash' || !isDataLoaded || !fbUser || adminAuthorized || !expiredBreak) return;
     if(now+serverTimeOffsetMs < expiredBreak.endAt+(myIsGuest?10000:breakGraceMs(myDesk)))return;
     const key = `${expiredBreak.userId}:${expiredBreak.deskId}:${expiredBreak.isGuest}:${expiredBreak.endAt}`;
     const previous = breakExpiryAttemptsRef.current.get(key);
@@ -9057,6 +9068,7 @@ function MainApp() {
               {adminTab === 'settings' && (
                 <div className="max-w-2xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
                   <h2 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Settings className="text-blue-600"/> Sistem Ayarları</h2>
+                  <MaintenancePanel call={runAdminMaintenance} admin/>
                   <form key={stableJson(settings)} onSubmit={async (e) => {
                      e.preventDefault();
                      if (systemSettingsSavingRef.current) return;
@@ -9808,6 +9820,7 @@ function MainApp() {
       `}</style>
       
       {renderView()}
+      {maintenanceState.frozen && !adminAuthorized && view==='student_dash' && <FrozenOverlay state={maintenanceState} desk={myDesk || safeDesksList.find(d=>d.pendingOccupant===myUserObj?.id)} user={myUserObj}/>}
       {rememberLoginPrompt && (
         <div className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center p-4">
           <div role="dialog" aria-modal="true" aria-label="Giriş bilgilerimi hatırla" className="max-w-md w-full bg-white rounded-2xl p-6 shadow-xl space-y-4">

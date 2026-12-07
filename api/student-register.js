@@ -1,3 +1,4 @@
+import { assertNotFrozen } from '../server/maintenance-mode.js';
 import { verifyFormSignature } from '../server/form-signature.js';
 import { acceptFormSubmission } from '../server/form-verification.js';
 import { createHash } from 'node:crypto';
@@ -133,6 +134,7 @@ const handler = createStudentRegistrationHandler({
       if (deviceHash) user.registrationDeviceHash=deviceHash;
 
       const result = await users.firestore.runTransaction(async tx => {
+        await assertNotFrozen(tx,dataCollection);
         const userRef = users.doc(uid);
         const userSnap = await tx.get(userRef);
         const emailSnap = emailRef ? await tx.get(emailRef) : null;

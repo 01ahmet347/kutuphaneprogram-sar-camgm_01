@@ -1,3 +1,4 @@
+import { assertNotFrozen } from './maintenance-mode.js';
 import { randomUUID } from 'node:crypto';
 import { dataCollection } from './firebase-admin.js';
 import { releaseUserFromDesk } from '../src/sync-core.js';
@@ -32,13 +33,14 @@ export async function adminLeaderHistory({collection=dataCollection}) {
   const results=await collection('sgmLeaderAudit').orderBy('at','desc').limit(250).get();
   return {history:results.docs.map(doc=>({id:doc.id,...doc.data()}))};
 }
-export async function reviewStudent({action,userId,reason,leader,collection=dataCollection,now=Date.now}) {
+export async function reviewStudent({action,userId,reason,leader,collection=dataCollection,now=Date.now,maintenanceGuard=false}) {
   if (!validUserId(userId) || !['leader_check','leader_restrict','leader_unrestrict'].includes(action)) throw fail('Geçersiz lider işlemi.');
   const isRestrict=action==='leader_restrict';
   if (isRestrict && (typeof reason!=='string' || reason.trim().length<8 || reason.length>350)) throw fail('Öğrenciye en az 8 karakterlik açıklama yazın.');
   const userRef=collection('sgmUsers').doc(userId), tombstoneRef=collection('sgmDeletedUsers').doc(userId);
   const auditRef=collection('sgmLeaderAudit').doc(randomUUID());
   return userRef.firestore.runTransaction(async tx=>{
+    if(maintenanceGuard)await assertNotFrozen(tx,collection);
     const [snap,tombstone]=await Promise.all([tx.get(userRef),tx.get(tombstoneRef)]);
     if (!snap.exists || tombstone.exists) throw fail('Öğrenci bulunamadı.',404);
     const user=snap.data();

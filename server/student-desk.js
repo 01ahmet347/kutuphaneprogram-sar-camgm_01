@@ -39,10 +39,14 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
       verifiedUid=uid;verifiedAction=action;
       // Sunucuya ulaşan bir istekte zamanlayıcı gecikmişse önce süresi dolan molayı temizle.
       // Telefon kapalı olduğunda ayrı zamanlayıcı aynı işlemi yapar.
+      const actions = await createActions();
+      if (actions.frozenNow?.()) {
+        if (action === 'expire' || closingOnly === true) return res.status(200).json({ok:true,result:null});
+        return res.status(409).json({ok:false,error:'library_frozen',message:'Sistem geçici olarak donduruldu.'});
+      }
       if (autoReleaseBreak && action !== 'expire' && action !== 'break-repair') {
         await autoReleaseBreak(Number(deskId));
       }
-      const actions = await createActions();
       // Tarayıcıdaki eski ayar/saat, açık kütüphanede otomatik iptal veya bırakma yapamaz.
       if (closingOnly === true && ['cancel', 'leave'].includes(action) && !actions.closedNow?.()) {
         return res.status(200).json({ ok: true, result: null });
@@ -91,7 +95,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
         eventId: result.eventId
       });
     } catch (error) {
-      if(recordOperation&&verifiedUid&&verifiedAction&&['reserve','claim','leave','break-start','break-end','report','verify'].includes(verifiedAction))await recordOperation({action:verifiedAction,actorId:verifiedUid,actorRole:'student',userId:verifiedUid,deskId:Number(req.body?.deskId),success:false,reference:Math.floor(Date.now()/60000)});
+      if(recordOperation&&verifiedUid&&verifiedAction&&error.code!=='library_frozen'&&['claim','leave','break-start','break-end','report','verify'].includes(verifiedAction))await recordOperation({action:verifiedAction,actorId:verifiedUid,actorRole:'student',userId:verifiedUid,deskId:Number(req.body?.deskId),success:false,reference:Math.floor(Date.now()/60000)});
       if (error.code?.startsWith('auth/')) {
         return res.status(401).json({ ok: false, error: 'unauthenticated', message: 'Öğrenci oturumu doğrulanamadı. Yeniden giriş yapın.' });
       }

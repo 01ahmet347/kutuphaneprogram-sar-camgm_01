@@ -134,3 +134,12 @@ test('22:00 server closing clears orphaned users, preserves credentials/QR; rech
   assert.equal(again.userCount, 1);
   assert.equal(items.get('sgmUsers/u1').activeDeskId, null);
 });
+
+test('normal close ends maintenance and preserves existing credentials and violations',async()=>{
+ const {items,collection}=mockFirestore();const at=Date.parse('2026-12-07T19:00:00Z');
+ items.set('sgmConfig/maintenance',{frozen:true,startedAt:at-600000,reason:'Temizlik'});items.set('sgmDesks/9',{id:9,status:'occupied',occupant:'u1',qrCode:'OLD-QR'});items.set('sgmUsers/u1',{...baseUser});
+ const result=await closeLibraryDay({at,collection,settings:{openTime:'07:00',closeTime:'22:00'}});assert.equal(result.closed,true);assert.equal(items.get('sgmConfig/maintenance').frozen,false);assert.equal(items.get('sgmUsers/u1').pin,baseUser.pin);assert.deepEqual(items.get('sgmUsers/u1').violationHistory,baseUser.violationHistory);assert.equal(items.get('sgmDesks/9').qrCode,'OLD-QR');assert.equal(items.get('sgmDesks/9').occupant,null);
+});
+test('missed closing is recovered after opening only when still frozen',async()=>{
+ const {items,collection}=mockFirestore();const at=Date.parse('2026-12-08T05:00:00Z');items.set('sgmConfig/maintenance',{frozen:true,startedAt:Date.parse('2026-12-07T18:30:00Z')});items.set('sgmDesks/9',{id:9,status:'occupied',occupant:'u1',qrCode:'QR'});items.set('sgmUsers/u1',{...baseUser});const result=await closeLibraryDay({at,collection,settings:{openTime:'07:00',closeTime:'22:00'}});assert.equal(result.day,'2026-12-07');assert.equal(items.get('sgmConfig/maintenance').frozen,false);assert.equal(items.get('sgmUsers/u1').pin,baseUser.pin);
+});

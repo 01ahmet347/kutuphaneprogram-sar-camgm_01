@@ -24,3 +24,8 @@ export function violationPolicyPatch(user, deskId, at, dayKey) {
     lostDeskIds: [...new Set([...(user.lostDeskDate === date ? user.lostDeskIds || [] : []), Number(deskId)])]
   };
 }
+
+export function activeViolationExpiryDates(user, at=Date.now()) {
+  const clearedAt=Number(user?.restrictionClearedAt||0);
+  return (Array.isArray(user?.violationHistory)?user.violationHistory:[]).map(Number).filter(t=>Number.isFinite(t)&&t>Math.max(at-RESTRICTION_WEEK_MS,clearedAt)&&t<=at).sort((a,b)=>a-b).map(t=>({at:t,expiresAt:t+RESTRICTION_WEEK_MS}));
+}

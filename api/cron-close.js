@@ -1,3 +1,4 @@
+import { maintenanceRef } from '../server/maintenance-mode.js';
 import { queueLeaderReminders } from '../server/management-v2.js';
 import { closeLibraryDay } from '../server/daily-close.js';
 import { sweepExpiredBreaks } from '../server/break-auto-release.js';
@@ -16,8 +17,12 @@ export default async function handler(req, res) {
   }
   try {
     if (breaks) {
+      if((await maintenanceRef(dataCollection).get()).data()?.frozen===true){
+        const closing=await closeLibraryDay();
+        if(!closing.closed)return res.status(200).json({ok:true,frozen:true,closing});
+      }
       let reminders;
-      try { reminders = await queueLeaderReminders(dataCollection); }
+      try { reminders = await queueLeaderReminders(dataCollection,Date.now,true); }
       catch (error) {
         console.error('Leader reminders failed:', error?.code || error?.message || 'unknown');
         reminders = { error: 'leader_reminders_failed' };

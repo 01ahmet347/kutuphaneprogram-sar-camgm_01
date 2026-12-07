@@ -1,3 +1,4 @@
+import { MaintenancePanel } from './maintenance-ui.jsx';
 import React, { useEffect, useState } from 'react';
 import { LeaderActivities } from './activity-ui.jsx';
 import { Shield, ArrowLeft, RefreshCw, CheckCircle, AlertTriangle, Lock, Users, History, ExternalLink } from 'lucide-react';
@@ -86,6 +87,7 @@ export function LeaderDashboard({auth,leader,onExit,onEnablePush}) {
         {links.codeListUrl ? <a className="text-blue-700 underline inline-flex gap-1 items-center" href={links.codeListUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/> GM Özel Kod Listesi</a>:<span className="text-amber-700">Kod listesi ayarlanmamış</span>}
         <p className="w-full text-xs text-slate-500">Google belgelerine erişim, ilgili Google hesabına ayrıca verilmiş izinlere bağlıdır.</p>
       </section>
+      <MaintenancePanel call={(action,params)=>leaderRequest(auth,action,params)}/>
       <LeaderActivities call={(action,params)=>leaderRequest(auth,action,params)} onEnablePush={async()=>{const token=await onEnablePush();return leaderRequest(auth,'leader_push_register',{token});}}/>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Metric label="İncelenecek" number={queue.filter(u=>u.formVerified && u.reviewStatus==='pending').length}/>

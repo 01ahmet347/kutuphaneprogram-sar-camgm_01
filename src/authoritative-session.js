@@ -13,7 +13,7 @@ export const DESK_SESSION_FIELDS = Object.freeze([
 export const USER_SESSION_FIELDS = Object.freeze([
   'activeDeskId', 'activeDeskRole', 'pendingDeskId', 'pendingDeskDeadline',
   'adminDeskOverrideDeskId', 'adminDeskOverrideSessionStart', 'breaks',
-  'breaksResetDate', 'lastBreakSession', 'lastActiveTime', 'gmDeskAccessAt',
+  'breaksResetDate', 'lastBreakSession', 'maintenanceWorkPause', 'lastActiveTime', 'gmDeskAccessAt',
   'deskReclaimDeskId', 'deskReclaimAllowedAt', 'deskReleasedAt',
   'lastAutoBreakRelease', 'mergeDay', 'mergeCount', 'activityUsedDay'
 ]);

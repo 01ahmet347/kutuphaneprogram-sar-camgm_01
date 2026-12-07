@@ -1,3 +1,4 @@
+import { readMaintenance } from './maintenance-mode.js';
 import { breakGraceMs, managedActivity } from '../src/activity-lifecycle.js';
 // Mola bitişinde cezasız masa boşaltma. Yalnızca sunucu Admin SDK kullanır.
 // Telefon açık olmasa da harici zamanlayıcı bu modülü tetikleyebilir.
@@ -20,6 +21,7 @@ export async function releaseExpiredBreak({ deskId, isGuest = false, collection,
   const desks = collection('sgmDesks');
   const deskRef = desks.doc(String(id));
   return desks.firestore.runTransaction(async tx => {
+    if ((await readMaintenance(tx,collection)).frozen === true) return {released:false,reason:'library_frozen'};
     const deskSnap = await tx.get(deskRef);
     if (!exists(deskSnap)) return { released: false, reason: 'desk_missing' };
     const desk = deskSnap.data();

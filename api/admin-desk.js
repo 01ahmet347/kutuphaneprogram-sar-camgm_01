@@ -1,3 +1,4 @@
+import { assertNotFrozen } from '../server/maintenance-mode.js';
 import { recordServerOperation } from '../server/management-v2.js';
 import { getAuth } from 'firebase-admin/auth';
 import { adminApp, dataCollection } from '../server/firebase-admin.js';
@@ -32,6 +33,7 @@ export default async function handler(req, res) {
       // Yalnızca boşa düşmüş bağlantılar; gerçek ana kullanıcı ve misafirler kalır.
       const firestore = dataCollection('sgmDesks').firestore;
       const result = await firestore.runTransaction(async tx => {
+        await assertNotFrozen(tx,dataCollection);
         const [desks, users] = await Promise.all([
           tx.get(dataCollection('sgmDesks')), tx.get(dataCollection('sgmUsers'))
         ]);
@@ -61,6 +63,7 @@ export default async function handler(req, res) {
       const deskRef = dataCollection('sgmDesks').doc(String(deskId));
       const firestore = deskRef.firestore;
       const result = await firestore.runTransaction(async tx => {
+        await assertNotFrozen(tx,dataCollection);
         const snap = await tx.get(deskRef);
         const desk = snap.data();
         if (!snap.exists || !desk?.occupant || desk.status !== 'occupied')
@@ -89,7 +92,7 @@ export default async function handler(req, res) {
       if (outsideLibraryHours(Date.now(), settings.openTime || '07:00', settings.closeTime || '22:00')) return res.status(409).json({ ok: false, message: 'Kütüphane kapalıyken masa atanamaz.' });
       const firestore = dataCollection('sgmDesks').firestore;
       const actions = createCloudActions({
-        db: firestore, runTransaction: (_db, callback) => firestore.runTransaction(callback),
+        db: firestore, runTransaction: (_db, callback) => firestore.runTransaction(async tx=>{await assertNotFrozen(tx,dataCollection);return callback(tx);}),
         ref: (bucket, id) => dataCollection(bucket).doc(String(id)),
         settings: () => settings, dayKey: () => getIstanbulDayKey(),
         isRestricted: user => user.formInfoRestricted || user.blocked || user.pendingApproval || Number(user.restrictedUntil || 0) > Date.now(),
@@ -101,6 +104,7 @@ export default async function handler(req, res) {
     }
     const deskRef = dataCollection('sgmDesks').doc(String(deskId));
     const result = await deskRef.firestore.runTransaction(async tx => {
+        await assertNotFrozen(tx,dataCollection);
       // Masa zaten boş olsa bile ona bağlı eski öğrenci belgelerini ara.
       const [deskSnap, allUsers] = await Promise.all([
         tx.get(deskRef), tx.get(dataCollection('sgmUsers'))

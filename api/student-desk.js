@@ -1,3 +1,4 @@
+import { assertNotFrozen, maintenanceRef } from '../server/maintenance-mode.js';
 import { recordServerOperation } from '../server/management-v2.js';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -32,6 +33,7 @@ const handler = createStudentDeskHandler({
       .get();
 
     const settings = settingsSnapshot.data() || {};
+    const maintenance = (await maintenanceRef(dataCollection).get()).data() || {};
 
     const ref = (bucket, id) =>
       dataCollection(bucket).doc(String(id));
@@ -56,7 +58,8 @@ const handler = createStudentDeskHandler({
     const actions = createCloudActions({
       db: firestore,
       runTransaction: (_db, callback) =>
-        firestore.runTransaction(callback),
+        firestore.runTransaction(async tx => { await assertNotFrozen(tx,dataCollection); return callback(tx); }),
+      reservationControl: true,
       ref,
       settings: () => settings,
       dayKey,
@@ -67,10 +70,12 @@ const handler = createStudentDeskHandler({
 
     return {
       ...actions,
+      frozenNow: () => maintenance.frozen === true,
       closedNow: () => outsideLibraryHours(Date.now(), settings.openTime || '07:00', settings.closeTime || '22:00'),
 
       cancel: ({ userId, deskId, closingOnly = false, expectedDeadline }) =>
         firestore.runTransaction(async tx => {
+          await assertNotFrozen(tx,dataCollection);
           const userRef = ref('sgmUsers', userId);
           const deskRef = ref('sgmDesks', deskId);
 
@@ -103,6 +108,11 @@ const handler = createStudentDeskHandler({
             );
           }
 
+          if(dayKey(Number(desk.pendingDeskDeadline)-300000)===dayKey()) {
+            const counterRef=ref('sgmReservationCounters',userId), saved=(await tx.get(counterRef)).data()||{};
+            const counts=saved.day===dayKey()?{...saved.counts}:{};
+            if(!counts[String(deskId)])tx.set(counterRef,{day:dayKey(),counts:{...counts,[String(deskId)]:1}});
+          }
           const nextDesk = {
             ...desk,
             pendingOccupant: null,

@@ -1,3 +1,4 @@
+import { readMaintenance } from './maintenance-mode.js';
 import { createHash } from 'node:crypto';
 import { expiredBreakDetails } from '../src/break-expiry-audit.js';
 import { releaseExpiredBreaksForDesk } from './break-auto-release.js';
@@ -93,7 +94,7 @@ export function createStudentActivityHandler({ authenticateStudent, saveFeedback
   };
 }
 
-export function createStudentProfileWriters({ dataCollection, now = Date.now }) {
+export function createStudentProfileWriters({ dataCollection, now = Date.now, maintenanceGuard=false }) {
   const requireStudent = async (tx, uid) => {
     const users = dataCollection('sgmUsers');
     const userRef = users.doc(uid);
@@ -110,6 +111,7 @@ export function createStudentProfileWriters({ dataCollection, now = Date.now }) 
     async saveBreakExpiryEvent(uid, deskId) {
       const deskRef = dataCollection('sgmDesks').doc(String(deskId));
       return deskRef.firestore.runTransaction(async tx => {
+        if(maintenanceGuard && (await readMaintenance(tx,dataCollection)).frozen===true) return {saved:false,reason:'library_frozen'};
         const [student, deskSnap] = await Promise.all([requireStudent(tx, uid), tx.get(deskRef)]);
         if (!deskSnap.exists) return { saved: false, reason: 'not_expired_or_returned' };
         const user = student.user;

@@ -1,3 +1,4 @@
+import { assertNotFrozen, changeMaintenance, maintenanceStatus } from '../server/maintenance-mode.js';
 import { getAuth } from 'firebase-admin/auth';
 import { adminApp, dataCollection } from '../server/firebase-admin.js';
 import { requireActiveAdmin } from '../server/admin-session.js';
@@ -15,7 +16,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
   const { action, userId, userIds, deskId, patch, expectedPermission } = req.body || {};
-  const newActions = ['admin_leader_list','admin_leader_create','admin_leader_password','admin_leader_status','admin_leader_activity_remove_permission','admin_leader_history','admin_leader_config','admin_leader_links','leader_queue','leader_history','leader_check','leader_restrict','leader_unrestrict',
+  const newActions = ['admin_maintenance_status','leader_maintenance_status','admin_maintenance_freeze','leader_maintenance_freeze','admin_maintenance_resume','leader_maintenance_resume','admin_maintenance_limit','admin_leader_list','admin_leader_create','admin_leader_password','admin_leader_status','admin_leader_activity_remove_permission','admin_leader_history','admin_leader_config','admin_leader_links','leader_queue','leader_history','leader_check','leader_restrict','leader_unrestrict',
     'leader_activity_list','leader_activity_create','leader_activity_decide','leader_activity_close','leader_activity_remove_request','leader_activity_remove','admin_activity_list','admin_activity_remove_decide','admin_activity_remove','leader_activity_start','leader_activity_finish','admin_activity_finish','admin_activity_history','admin_activity_detail','admin_activity_student_history','admin_audit_page','admin_feedback_reply','leader_push_register','leader_activity_bulk'];
   if (newActions.includes(action)) return handleNewAction(req, res, action);
   if (!['delete_user', 'expire', 'approve_user', 'approve_users', 'update_user', 'restore_report_permission','update_settings','close_history'].includes(action) ||
@@ -34,7 +35,7 @@ export default async function handler(req, res) {
     if (action === 'update_settings') {
       const result = await updateSystemSettings({
         patch, collection: dataCollection,
-        runTransaction: callback => dataCollection('sgmConfig').firestore.runTransaction(callback)
+        runTransaction: callback => dataCollection('sgmConfig').firestore.runTransaction(async tx=>{await assertNotFrozen(tx,dataCollection);return callback(tx);})
       });
       await recordServerOperation(dataCollection,{action,actorId:admin.uid,actorRole:'admin'});
       return res.status(200).json({ ok: true, result });
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
       const ids = action === 'approve_user' ? [userId] : userIds;
       const users = await approveAccounts({
         ids, collection: dataCollection,
-        runTransaction: callback => dataCollection('sgmUsers').firestore.runTransaction(callback)
+        runTransaction: callback => dataCollection('sgmUsers').firestore.runTransaction(async tx=>{await assertNotFrozen(tx,dataCollection);return callback(tx);})
       });
       for(const id of ids)await recordServerOperation(dataCollection,{action,actorId:admin.uid,actorRole:'admin',userId:id});
       return res.status(200).json({ ok: true, result: { users } });
@@ -56,7 +57,7 @@ export default async function handler(req, res) {
       const base = {
         id: userId,
         collection: dataCollection,
-        runTransaction: callback => dataCollection('sgmUsers').firestore.runTransaction(callback)
+        runTransaction: callback => dataCollection('sgmUsers').firestore.runTransaction(async tx=>{await assertNotFrozen(tx,dataCollection);return callback(tx);})
       };
       const user = action === 'update_user'
         ? await updateAdminAccount({ ...base, patch, expectedPermission })
@@ -66,11 +67,12 @@ export default async function handler(req, res) {
     }
     const firestore = dataCollection('sgmDesks').firestore;
     const settings = (await dataCollection('sgmConfig').doc('settings').get()).data() || {};
-    const dayKey = () => getIstanbulDayKey();
+    const dayKey = at => getIstanbulDayKey(at ? new Date(at) : new Date());
     const actions = createCloudActions({
       db: firestore,
-      runTransaction: (_db, callback) => firestore.runTransaction(callback),
+      runTransaction: (_db, callback) => firestore.runTransaction(async tx=>{await assertNotFrozen(tx,dataCollection);return callback(tx);}),
       ref: (bucket, id) => dataCollection(bucket).doc(String(id)),
+      reservationControl: true,
       settings: () => settings, dayKey,
       isRestricted: (user, at) => user?.formInfoRestricted || user?.blocked || user?.pendingApproval || Number(user?.restrictedUntil || 0) > at,
       lostDeskToday: () => false,
@@ -111,8 +113,12 @@ async function handleNewAction(req,res,action) {
     else await requireActiveAdmin(decoded);
     const input=req.body||{};
     let result;
-    const activityService=createActivityService({collection:dataCollection});
-    if(action==='leader_activity_list') result=await activityService.leaderList(leader);
+    const activityService=createActivityService({collection:dataCollection,maintenanceGuard:true});
+    if(action.includes('_maintenance_')) {
+      const operation=action.split('_').at(-1);
+      result=operation==='status'?await maintenanceStatus(dataCollection,!isLeaderAction):await changeMaintenance({collection:dataCollection,action:operation,input,actor:{id:decoded.uid,role:isLeaderAction?'leader':'admin',label:isLeaderAction?(leader.name||leader.username):'Yönetici'}});
+    }
+    else if(action==='leader_activity_list') result=await activityService.leaderList(leader);
     else if(action==='leader_activity_create') result=await activityService.create(leader,input);
     else if(action==='leader_activity_decide') result=await activityService.decide(leader,input,input.decision);
     else if(action==='leader_activity_start') result=await activityService.start(leader,input);
@@ -133,7 +139,7 @@ async function handleNewAction(req,res,action) {
     else if(action==='leader_queue') result=await leaderQueue({});
     else if(action==='leader_history') result=await leaderHistory({leaderId:leader.username});
     else if(['leader_check','leader_restrict','leader_unrestrict'].includes(action)) {
-      result=await reviewStudent({action,userId:input.userId,reason:input.reason,leader});
+      result=await reviewStudent({action,userId:input.userId,reason:input.reason,leader,maintenanceGuard:true});
     } else if(action==='admin_leader_history') result=await adminLeaderHistory({});
     else if(action==='admin_leader_config') {
       const [settings,list]=await Promise.all([dataCollection('sgmConfig').doc('settings').get(),dataCollection('sgmLeaderConfig').doc('forms').get()]);

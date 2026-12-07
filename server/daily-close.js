@@ -39,7 +39,16 @@ export async function closeLibraryDay({ at = Date.now(), collection = dataCollec
     // Saat ayarını aynı transaction içinde oku: yönetici saat değiştirirken
     // gecikmiş cron, yeni saatten önce aktif masaları boşaltamaz.
     const config = settings || (await tx.get(settingsRef)).data() || {};
-    const day = closingDay(at, config);
+    let day = closingDay(at, config);
+    const maintenanceRef = collection('sgmConfig').doc('maintenance');
+    const maintenance = (await tx.get(maintenanceRef)).data() || {};
+    // If cron missed closing while frozen, no new sessions were allowed; safely recover it.
+    if(!day && maintenance.frozen===true) {
+      const clock=String(config.closeTime||'22:00');
+      const today=Date.parse(`${istanbulClock(at).dayKey}T${clock}:00+03:00`);
+      const last=at>=today?today:today-86400000;
+      if(Number(maintenance.startedAt)>0 && last>=Number(maintenance.startedAt))day=closingDay(last,config);
+    }
     if (!force && !day) return { closed: false, reason: 'before_close' };
     const closingKey = day || istanbulClock(at).dayKey;
     const nextKey = nextDay(closingKey);
@@ -62,7 +71,7 @@ export async function closeLibraryDay({ at = Date.now(), collection = dataCollec
     if (deskUpdates.length * 2 + users.docs.length + 1 > 450) {
       throw new Error('closing_transaction_too_large');
     }
-    if (previous.exists && !deskUpdates.length && !userDeskUpdates.length && !breakUpdates.length) {
+    if (previous.exists && !maintenance.frozen && !deskUpdates.length && !userDeskUpdates.length && !breakUpdates.length) {
       return { closed: false, reason: 'already_closed', day: closingKey, deskCount: 0, userCount: 0, breakUsersCount: 0 };
     }
     const userDeskIds = new Set(userDeskUpdates.map(doc => doc.id));
@@ -96,6 +105,11 @@ export async function closeLibraryDay({ at = Date.now(), collection = dataCollec
         deskId: Number(doc.id), userId: d.occupant || d.guestOccupant || d.pendingOccupant || null,
         actorId: 'SYSTEM', penaltyFree: true
       });
+    }
+    if(maintenance.frozen===true){
+      tx.set(maintenanceRef,{frozen:false,endedAt:at,lastDurationMs:Math.max(0,at-Number(maintenance.startedAt||at))},{merge:true});
+      const log=collection('sgmAudit').doc(`maintenance-close-${closingKey}`);
+      tx.set(log,{id:log.id,time:at,type:'SISTEM_DONDURMA_KAPANIS',message:'Normal kapanış nedeniyle dondurma sona erdi.',actorId:'SYSTEM',actorRole:'system',penaltyFree:true});
     }
     const existing = previous.exists ? previous.data() : {};
     const deskCount = deskUpdates.length;

@@ -1,3 +1,4 @@
+import { assertNotFrozen } from './maintenance-mode.js';
 // Faaliyetler yeni koleksiyonlarda tutulur. Mevcut QR, ihbar ve kullanıcı belgeleri silinmez.
 // Masa koruması mevcut on_break + breakEndTime altyapısını kullanır.
 import { activityFinishPlan, ACTIVITY_HOLD_UNTIL } from '../src/activity-lifecycle.js';
@@ -18,7 +19,7 @@ const publicApplication = (id, a) => a ? ({ id, activityId:a.activityId, title:a
   startedAt:a.startedAt || null, endAt:a.endAt===ACTIVITY_HOLD_UNTIL?null:a.endAt || null, extraBreakType:a.extraBreakType || null,
   studentName:a.studentName, studentCode:a.studentCode, userId:a.userId, leaderId:a.leaderId, extraMinutes:a.extraMinutes || 0, remainingExtraMinutes:a.remainingExtraMinutes ?? null, returnedAt:a.returnedAt || null, releasedAt:a.releasedAt || null, outcome:a.outcome || null, finishedAt:a.finishedAt || null }) : null;
 
-export function createActivityService({collection, now=Date.now, dayKey=()=>getIstanbulDayKey(new Date(now()))}) {
+export function createActivityService({collection, now=Date.now, dayKey=()=>getIstanbulDayKey(new Date(now())), maintenanceGuard=false}) {
   const activities = collection('sgmActivities'), applications = collection('sgmActivityApplications'), audit = collection('sgmActivityAudit');
   const systemAudit = collection('sgmAudit'); // YP Sistem Kayıtları; mevcut faaliyet arşivi de korunur.
   const users = collection('sgmUsers'), desks = collection('sgmDesks');
@@ -64,7 +65,7 @@ export function createActivityService({collection, now=Date.now, dayKey=()=>getI
     const at=now(), ref=activities.doc(input.activityId), actor=leader?.username || 'ana-yonetici';
     const reason=String(input.reason||'').trim();
     if(kind==='remove' && (reason.length<5||reason.length>350)) throw fail('Kaldırma gerekçesi 5–350 karakter olmalıdır.',400);
-    return activities.firestore.runTransaction(async tx=>{
+    return activities.firestore.runTransaction(async tx=>{if(maintenanceGuard)await assertNotFrozen(tx,collection);
       const snap=await tx.get(ref), a=snap.data();
       if(!snap.exists || (leader && a.leaderId!==leader.username)) throw fail('Faaliyet bulunamadı veya yetkiniz yok.',403);
       if(input.requirePendingRemoval&&a.removalRequest?.status!=='pending')throw fail('Bekleyen kaldırma talebi bulunamadı.');
@@ -125,13 +126,13 @@ export function createActivityService({collection, now=Date.now, dayKey=()=>getI
       const id=randomUUID(), at=now(), day=currentDay();
       const data={title, startTime, day, leaderId:leader.username, leaderName:leader.name,
         status:'open', lifecycleVersion:2, pendingCount:0, approvedCount:0, rejectedCount:0, createdAt:at};
-      await activities.firestore.runTransaction(async tx=>{tx.create(activities.doc(id),data);log(tx,'activity_created',{activityId:id,leaderId:leader.username},at);});
+      await activities.firestore.runTransaction(async tx=>{if(maintenanceGuard)await assertNotFrozen(tx,collection);tx.create(activities.doc(id),data);log(tx,'activity_created',{activityId:id,leaderId:leader.username},at);});
       return {activity:publicActivity(id,data)};
     },
     async apply(uid, input) {
       if (!validId(input.activityId)) throw fail('Faaliyet seçiniz.',400);
       const at=now(), day=currentDay(), ref=appRef(uid), activityRef=activities.doc(input.activityId);
-      return applications.firestore.runTransaction(async tx=>{
+      return applications.firestore.runTransaction(async tx=>{if(maintenanceGuard)await assertNotFrozen(tx,collection);
         const [aSnap,oldSnap,uSnap,deleted]=await Promise.all([
           tx.get(activityRef),tx.get(ref),tx.get(users.doc(uid)),tx.get(collection('sgmDeletedUsers').doc(uid))]);
         const a=aSnap.data(), u=uSnap.data();
@@ -154,7 +155,7 @@ export function createActivityService({collection, now=Date.now, dayKey=()=>getI
     async decide(leader, input, decision) {
       if (!validId(input.applicationId) || !['approve','reject'].includes(decision)) throw fail('Geçersiz başvuru.',400);
       const ref=applications.doc(input.applicationId), at=now(), day=currentDay();
-      return applications.firestore.runTransaction(async tx=>{
+      return applications.firestore.runTransaction(async tx=>{if(maintenanceGuard)await assertNotFrozen(tx,collection);
         const appSnap=await tx.get(ref), app=appSnap.data();
         if (!appSnap.exists || app.day!==day || app.status!=='pending' || app.leaderId!==leader.username) throw fail('Bu başvuru beklemede değil veya yetkiniz yok.');
         const aRef=activities.doc(app.activityId), uRef=users.doc(app.userId), dRef=desks.doc(String(app.deskId));
@@ -187,7 +188,7 @@ export function createActivityService({collection, now=Date.now, dayKey=()=>getI
     async close(leader, input) {
       if (!validId(input.activityId)) throw fail('Geçersiz faaliyet.',400);
       const ref=activities.doc(input.activityId), at=now();
-      return activities.firestore.runTransaction(async tx=>{
+      return activities.firestore.runTransaction(async tx=>{if(maintenanceGuard)await assertNotFrozen(tx,collection);
         const snap=await tx.get(ref), a=snap.data();
         if (!snap.exists || a.leaderId!==leader.username || a.day!==currentDay()) throw fail('Bu faaliyet sizin değil.');
         if (!['open','closed'].includes(a.status)) throw fail('Faaliyet artık kapalı.');
@@ -207,7 +208,7 @@ export function createActivityService({collection, now=Date.now, dayKey=()=>getI
       const reason=String(input.reason||'').trim();
       if (reason.length<5 || reason.length>350) throw fail('Kaldırma gerekçesi 5–350 karakter olmalıdır.',400);
       const ref=activities.doc(input.activityId),at=now();
-      return activities.firestore.runTransaction(async tx=>{
+      return activities.firestore.runTransaction(async tx=>{if(maintenanceGuard)await assertNotFrozen(tx,collection);
         const snap=await tx.get(ref),a=snap.data();
         if (!snap.exists || a.leaderId!==leader.username || a.day!==currentDay()) throw fail('Bu faaliyeti kaldırma yetkiniz yok.',403);
         if (a.status==='removed') throw fail('Faaliyet zaten kaldırılmış.');
@@ -224,7 +225,7 @@ export function createActivityService({collection, now=Date.now, dayKey=()=>getI
       if (!['approve','reject'].includes(decision)) throw fail('Geçersiz karar.',400);
       const ref=activities.doc(input.activityId),at=now();
       if(decision==='approve'){const row=await ref.get();if(row.data()?.removalRequest?.status!=='pending')throw fail('Bekleyen kaldırma talebi bulunamadı.');return transition(null,{...input,reason:row.data().removalRequest.reason,requirePendingRemoval:true},'remove');}
-      return activities.firestore.runTransaction(async tx=>{
+      return activities.firestore.runTransaction(async tx=>{if(maintenanceGuard)await assertNotFrozen(tx,collection);
         const snap=await tx.get(ref),a=snap.data();
         if (!snap.exists || a.removalRequest?.status!=='pending') throw fail('Bekleyen kaldırma talebi bulunamadı.');
         if (decision==='approve' && Number(a.pendingCount||0)>0) throw fail('Önce bekleyen öğrenci başvurularını sonuçlandırın.');
@@ -255,7 +256,7 @@ export function createActivityService({collection, now=Date.now, dayKey=()=>getI
       const config=(await collection('sgmConfig').doc('settings').get()).data() || {};
       const duration=allowedBreakDuration(config,type);
       if (duration==null) throw fail('Mola ayarı geçersiz.');
-      return applications.firestore.runTransaction(async tx=>{
+      return applications.firestore.runTransaction(async tx=>{if(maintenanceGuard)await assertNotFrozen(tx,collection);
         const [appSnap,uSnap,deleted]=await Promise.all([tx.get(ref),tx.get(users.doc(uid)),tx.get(collection('sgmDeletedUsers').doc(uid))]);
         const a=appSnap.data(),u=uSnap.data();
         if (!appSnap.exists || a.status!=='approved' || a.day!==day || !uSnap.exists || deleted.exists || !eligible(u,at)) throw fail('Aktif ve onaylı faaliyet bulunamadı.');

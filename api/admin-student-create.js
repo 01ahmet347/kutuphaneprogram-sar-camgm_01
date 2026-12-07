@@ -1,3 +1,4 @@
+import { assertNotFrozen } from '../server/maintenance-mode.js';
 import { randomUUID } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { adminApp, dataCollection } from '../server/firebase-admin.js';
@@ -83,6 +84,7 @@ export default async function handler(req, res) {
       };
 
       const result = await users.firestore.runTransaction(async tx => {
+        await assertNotFrozen(tx,dataCollection);
         const requestSnapshot = await tx.get(requestRef);
 
         if (requestSnapshot.exists) {

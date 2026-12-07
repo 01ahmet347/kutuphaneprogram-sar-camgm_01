@@ -5,7 +5,7 @@ import { createStudentActivityHandler, createStudentProfileWriters } from '../se
 import { releaseExpiredBreaksForDesk } from '../server/break-auto-release.js';
 import { createActivityService } from '../server/activity-module.js';
 
-const writers = createStudentProfileWriters({ dataCollection });
+const writers = createStudentProfileWriters({ dataCollection, maintenanceGuard:true });
 const handler = createStudentActivityHandler({
   async authenticateStudent(req) {
     const token = /^Bearer\s+(.+)$/i.exec(req.headers?.authorization || '')?.[1];
@@ -17,7 +17,7 @@ const handler = createStudentActivityHandler({
   autoReleaseBreak: deskId => releaseExpiredBreaksForDesk({ deskId, collection: dataCollection })
 });
 
-const activityService=createActivityService({collection:dataCollection});
+const activityService=createActivityService({collection:dataCollection,maintenanceGuard:true});
 export default async function studentActivityRouter(req,res) {
   if (req.method==='POST' && ['activity_list','activity_apply','activity_append_break','feedback_history'].includes(req.body?.action)) {
     res.setHeader('Cache-Control','no-store');
