@@ -1,3 +1,4 @@
+import { createQrCameraQueue } from './src/qr-camera-session.js';
 import { MaintenancePanel, FrozenOverlay } from './src/maintenance-ui.jsx';
 import { activityCooldownExempt,managedActivity,breakGraceMs } from './src/activity-lifecycle.js';
 import { AuditCenter, ActivityHistory, FeedbackHistory, FeedbackReply } from './src/management-ui.jsx';
@@ -545,100 +546,64 @@ const Modal = ({ isOpen, onClose, title, children, type = 'info' }) => {
 
 const ScannerModal = ({ isOpen, onClose, title, onScan, autoSubmit = false }) => {
   const [scannedData, setScannedData] = useState(null);
-  const [scriptLoaded, setScriptLoaded] = useState(false);
-  const scannerRef = useRef(null);
-
-  useEffect(() => {
-    if (!document.getElementById('html5-qrcode-script')) {
-      const script = document.createElement('script');
-      script.id = 'html5-qrcode-script';
-      script.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
-      script.async = true;
-      script.onload = () => setScriptLoaded(true);
-      document.body.appendChild(script);
-    } else {
-      setScriptLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-    if (isOpen && scriptLoaded && !scannedData) {
-      const timer = setTimeout(() => {
-        if (!isMounted || !document.getElementById('reader')) return;
-        
-        try {
-          // Eğer önceden kalma bir scanner varsa temizle
-          if (scannerRef.current && scannerRef.current.isScanning) {
-             scannerRef.current.stop().catch(e => console.warn(e));
-          }
-
-          const html5QrCode = new window.Html5Qrcode("reader");
-          scannerRef.current = html5QrCode;
-
-          html5QrCode.start(
-            { facingMode: "environment" },
-            {
-              fps: 10,
-              qrbox: { width: 220, height: 220 },
-              aspectRatio: 1.0,
-            },
-            (decodedText) => {
-              if (!isMounted) return;
-
-              // İhbar sonrası "Masadayım" doğrulamasında QR algılanır algılanmaz işlemi tamamla.
-              // Böylece kullanıcı ikinci kez "Evet, Doğru" butonuna basmak zorunda kalmaz ve
-              // 1 saniyelik süre kontrolü ile doğrulama arasında yarış oluşmaz.
-              if (autoSubmit) {
-                isMounted = false;
-                if (scannerRef.current) {
-                  scannerRef.current.stop().catch(e => console.warn(e));
-                }
-                onScan(decodedText);
-                return;
-              }
-
-              setScannedData(decodedText);
-              if (scannerRef.current) {
-                scannerRef.current.stop().catch(e => console.warn(e));
-              }
-            },
-            (errorMessage) => {
-              // Ignore scan iteration errors silently
-            }
-          ).catch((err) => {
-            console.warn("Kamera başlatılamadı:", err);
-          });
-        } catch (error) {
-          console.error("QR Motoru Hatası:", error);
+  const [cameraStatus, setCameraStatus] = useState('loading');
+  const [cameraError, setCameraError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+  const readerRef = useRef(null);
+  const hostSequence = useRef(0);
+  const latestScan = useRef({ onScan, autoSubmit });
+  latestScan.current = { onScan, autoSubmit };
+  const queueRef = useRef(null);
+  if (!queueRef.current) {
+    queueRef.current = createQrCameraQueue({
+      loadEngine: async () => (await import('html5-qrcode')).Html5Qrcode,
+      createHost: () => {
+        if (!readerRef.current) return null;
+        const host = document.createElement('div');
+        host.id = `sgm-qr-reader-${++hostSequence.current}`;
+        host.className = 'w-full h-full';
+        readerRef.current.appendChild(host);
+        return host;
+      },
+      onStatus: status => { setCameraStatus(status); setCameraError(''); },
+      onError: message => { setCameraError(message); setCameraStatus('error'); },
+      onDecode: decodedText => {
+        if (latestScan.current.autoSubmit) {
+          setCameraStatus('done');
+          latestScan.current.onScan(decodedText);
+        } else {
+          setScannedData(decodedText);
         }
-      }, 500); // Mobilde çökmeyi önlemek için timer süresi 500ms yapıldı.
-
-      return () => {
-        isMounted = false;
-        clearTimeout(timer);
-      };
-    }
-
-    return () => {
-      if (scannerRef.current) {
-        try {
-          if (scannerRef.current.isScanning) {
-            scannerRef.current.stop().then(() => {
-              if (scannerRef.current) scannerRef.current.clear();
-            }).catch(e => console.warn(e));
-          }
-        } catch (e) {}
-        scannerRef.current = null;
       }
-    };
-  }, [isOpen, scriptLoaded, scannedData, autoSubmit]);
+    });
+  }
+
+  useEffect(() => {
+    if (!isOpen || scannedData) return;
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setCameraStatus('error');
+      setCameraError('Kamera kullanılamıyor. Uygulamayı HTTPS bağlantısıyla Chrome veya Safari üzerinden açın.');
+      return;
+    }
+    return queueRef.current.start();
+  }, [isOpen, scannedData, retryKey, autoSubmit]);
 
   useEffect(() => {
     if (!isOpen) {
       setScannedData(null);
+      setCameraStatus('loading');
+      setCameraError('');
     }
   }, [isOpen]);
+
+  const closeScanner = () => { queueRef.current.cancel(); onClose(); };
+  const retryCamera = () => {
+    queueRef.current.cancel();
+    setCameraError('');
+    setCameraStatus('loading');
+    setScannedData(null);
+    setRetryKey(value => value + 1);
+  };
 
   if (!isOpen) return null;
 
@@ -652,7 +617,7 @@ const ScannerModal = ({ isOpen, onClose, title, onScan, autoSubmit = false }) =>
             <QrCode className="w-6 h-6 text-blue-600" />
             <h3 className="font-bold text-slate-800 text-lg">{title || "QR Kod Okut"}</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+          <button onClick={closeScanner} className="text-slate-400 hover:text-slate-600 p-1">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -669,19 +634,30 @@ const ScannerModal = ({ isOpen, onClose, title, onScan, autoSubmit = false }) =>
                   Masa <span className="font-black text-blue-400 text-3xl px-2">{parsedDeskId || "?"}</span> doğru mu?
                 </p>
                 <div className="flex gap-3 w-full">
-                  <button onClick={() => setScannedData(null)} className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold transition-colors">Tekrar Okut</button>
+                  <button onClick={retryCamera} className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold transition-colors">Tekrar Okut</button>
                   <button onClick={() => onScan(scannedData)} className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold transition-colors shadow-md">Evet, Doğru</button>
                 </div>
               </div>
             ) : (
               <>
-                {!scriptLoaded && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-4 text-center">
-                    <Camera className="w-12 h-12 text-slate-500 mb-2 animate-pulse" />
-                    <p className="text-sm text-slate-300">Motor yükleniyor...</p>
+                <div ref={readerRef} className="w-full h-full object-cover"></div>
+                {cameraStatus !== 'scanning' && (
+                  <div role="status" aria-live="polite" className="absolute inset-0 z-10 bg-slate-900 flex flex-col items-center justify-center text-white p-4 text-center gap-3">
+                    {cameraStatus === 'error' ? (
+                      <>
+                        <AlertTriangle className="w-10 h-10 text-amber-400" />
+                        <p className="text-sm text-slate-200">{cameraError}</p>
+                        <button type="button" onClick={retryCamera} className="px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold">Tekrar Dene</button>
+                        <button type="button" onClick={closeScanner} className="text-sm text-slate-300 underline">Kapat</button>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-12 h-12 text-slate-500 animate-pulse" />
+                        <p className="text-sm text-slate-300">{cameraStatus === 'starting' ? 'Kamera açılıyor... İzin istenirse onaylayın.' : cameraStatus === 'done' ? 'QR doğrulanıyor...' : 'QR motoru yükleniyor...'}</p>
+                      </>
+                    )}
                   </div>
                 )}
-                <div id="reader" className="w-full h-full object-cover"></div>
               </>
             )}
           </div>
@@ -9820,7 +9796,7 @@ function MainApp() {
       `}</style>
       
       {renderView()}
-      {maintenanceState.frozen && !adminAuthorized && view==='student_dash' && <FrozenOverlay state={maintenanceState} desk={myDesk || safeDesksList.find(d=>d.pendingOccupant===myUserObj?.id)} user={myUserObj}/>}
+      {maintenanceState.frozen && !adminAuthorized && view==='student_dash' && <FrozenOverlay state={maintenanceState} desk={myDesk || safeDesksList.find(d=>d.pendingOccupant===myUserObj?.id)} user={myUserObj}/>} 
       {rememberLoginPrompt && (
         <div className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center p-4">
           <div role="dialog" aria-modal="true" aria-label="Giriş bilgilerimi hatırla" className="max-w-md w-full bg-white rounded-2xl p-6 shadow-xl space-y-4">
