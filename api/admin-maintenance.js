@@ -1,3 +1,7 @@
+import { issueManualViolation } from '../server/manual-violation.js';
+import { manageAdminPreferences } from '../server/admin-preferences.js';
+import { manageLibraryContent } from '../server/library-content.js';
+import { activatePendingFormAccount } from '../server/manual-form-approval.js';
 import { assertNotFrozen, changeMaintenance, maintenanceStatus } from '../server/maintenance-mode.js';
 import { getAuth } from 'firebase-admin/auth';
 import { adminApp, dataCollection } from '../server/firebase-admin.js';
@@ -15,8 +19,8 @@ import { createActivityService } from '../server/activity-module.js';
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
-  const { action, userId, userIds, deskId, patch, expectedPermission } = req.body || {};
-  const newActions = ['admin_maintenance_status','leader_maintenance_status','admin_maintenance_freeze','leader_maintenance_freeze','admin_maintenance_resume','leader_maintenance_resume','admin_maintenance_limit','admin_leader_list','admin_leader_create','admin_leader_password','admin_leader_status','admin_leader_activity_remove_permission','admin_leader_history','admin_leader_config','admin_leader_links','leader_queue','leader_history','leader_check','leader_restrict','leader_unrestrict',
+  const { action, userId, userIds, deskId, patch, expectedPermission, expectedStrikes } = req.body || {};
+  const newActions = ['admin_issue_violation','admin_preferences_get','admin_preferences_save','admin_preferences_confirm_backup','admin_content_warning','admin_content_get','admin_content_guide','admin_content_pdf','admin_content_delete','admin_form_activate','admin_leader_update','admin_leader_delete','admin_leader_detail','admin_maintenance_status','leader_maintenance_status','admin_maintenance_freeze','leader_maintenance_freeze','admin_maintenance_resume','leader_maintenance_resume','admin_maintenance_limit','admin_leader_list','admin_leader_create','admin_leader_password','admin_leader_status','admin_leader_activity_remove_permission','admin_leader_history','admin_leader_config','admin_leader_links','leader_queue','leader_history','leader_check','leader_restrict','leader_unrestrict',
     'leader_activity_list','leader_activity_create','leader_activity_decide','leader_activity_close','leader_activity_remove_request','leader_activity_remove','admin_activity_list','admin_activity_remove_decide','admin_activity_remove','leader_activity_start','leader_activity_finish','admin_activity_finish','admin_activity_history','admin_activity_detail','admin_activity_student_history','admin_audit_page','admin_feedback_reply','leader_push_register','leader_activity_bulk'];
   if (newActions.includes(action)) return handleNewAction(req, res, action);
   if (!['delete_user', 'expire', 'approve_user', 'approve_users', 'update_user', 'restore_report_permission','update_settings','close_history'].includes(action) ||
@@ -41,8 +45,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, result });
     }
     if (action === 'close_history') {
-      const snapshot = await dataCollection('sgmDailyClosures').orderBy('closedAt', 'desc').limit(14).get();
-      return res.status(200).json({ ok: true, result: { history: snapshot.docs.map(doc => ({ day: doc.id, ...doc.data() })) } });
+      const [snapshot,health] = await Promise.all([dataCollection('sgmDailyClosures').orderBy('closedAt', 'desc').limit(14).get(),dataCollection('sgmConfig').doc('closingHealth').get()]);
+      return res.status(200).json({ ok: true, result: { history: snapshot.docs.map(doc => ({ day: doc.id, ...doc.data() })), health:health.data()||{} } });
     }
     if (action === 'approve_user' || action === 'approve_users') {
       const ids = action === 'approve_user' ? [userId] : userIds;
@@ -60,7 +64,7 @@ export default async function handler(req, res) {
         runTransaction: callback => dataCollection('sgmUsers').firestore.runTransaction(async tx=>{await assertNotFrozen(tx,dataCollection);return callback(tx);})
       };
       const user = action === 'update_user'
-        ? await updateAdminAccount({ ...base, patch, expectedPermission })
+        ? await updateAdminAccount({ ...base, patch, expectedPermission, expectedStrikes })
         : await restoreReportPermission(base);
       await recordServerOperation(dataCollection,{action,actorId:admin.uid,actorRole:'admin',userId});
       return res.status(200).json({ ok: true, result: { user } });
@@ -114,7 +118,11 @@ async function handleNewAction(req,res,action) {
     const input=req.body||{};
     let result;
     const activityService=createActivityService({collection:dataCollection,maintenanceGuard:true});
-    if(action.includes('_maintenance_')) {
+    if(action==='admin_issue_violation') result=await issueManualViolation({collection:dataCollection,input,actorId:decoded.uid});
+    else if(action.startsWith('admin_preferences_')) result=await manageAdminPreferences({collection:dataCollection,action,input,actorId:decoded.uid});
+    else if(action.startsWith('admin_content_')) result=await manageLibraryContent(action,input);
+    else if(action==='admin_form_activate') result=await activatePendingFormAccount({userId:input.userId,actorId:decoded.uid,collection:dataCollection});
+    else if(action.includes('_maintenance_')) {
       const operation=action.split('_').at(-1);
       result=operation==='status'?await maintenanceStatus(dataCollection,!isLeaderAction):await changeMaintenance({collection:dataCollection,action:operation,input,actor:{id:decoded.uid,role:isLeaderAction?'leader':'admin',label:isLeaderAction?(leader.name||leader.username):'Yönetici'}});
     }
@@ -146,7 +154,7 @@ async function handleNewAction(req,res,action) {
       result={formUrl:settings.data()?.registrationFormUrl||'',codeListUrl:list.data()?.gmCodeListUrl||''};
     }
     else if(action==='admin_leader_links') result=await saveLeaderFormLinks(input);
-    else {result=await manageLeader({action,input});if(['admin_leader_create','admin_leader_password','admin_leader_status','admin_leader_activity_remove_permission'].includes(action))await recordServerOperation(dataCollection,{action,actorRole:'admin',actorId:decoded.uid,userId:String(input.username||'')});}
+    else {result=await manageLeader({action,input});if(['admin_leader_create','admin_leader_password','admin_leader_status','admin_leader_activity_remove_permission','admin_leader_update','admin_leader_delete'].includes(action))await recordServerOperation(dataCollection,{action,actorRole:'admin',actorId:decoded.uid,userId:String(input.username||'')});}
     return res.status(200).json({ok:true,result});
   } catch(error) {
     if(!error.status) console.error('Leader maintenance error:',error.code||error.message);

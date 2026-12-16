@@ -43,7 +43,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const { name, requestId } = req.body || {};
+    const { name, requestId, activateImmediately = false } = req.body || {};
     if (
       typeof name !== 'string' ||
       !name.trim() ||
@@ -80,7 +80,8 @@ export default async function handler(req, res) {
         }),
         name: name.trim(),
         formGateEnabled: false, registrationFormStatus: 'manual_review',
-        restrictionReason: 'Yönetici tarafından oluşturulan hesap için kayıt onayı bekleniyor'
+        restrictionReason: 'Yönetici tarafından oluşturulan hesap için kayıt onayı bekleniyor',
+        ...(activateImmediately === true ? {pendingApproval:false, restrictionReason:'', adminManualActivatedAt:Date.now()} : {})
       };
 
       const result = await users.firestore.runTransaction(async tx => {

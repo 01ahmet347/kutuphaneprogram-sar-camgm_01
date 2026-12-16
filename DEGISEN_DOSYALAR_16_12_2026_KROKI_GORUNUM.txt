@@ -1,0 +1,14 @@
+Sürüm: 2026.12.16.4
+Değiştirilen dosyalar:
+App.jsx
+public/version.json
+server/settings-update.js
+src/version.js
+src/kroki-viewport.jsx
+
+Eklenen dosyalar:
+tests/kroki-zoom-visibility-2026-12-16.test.js
+GUNCELLEME_16_12_2026_KROKI_GORUNUM.md
+TEST_SONUCLARI_16_12_2026_KROKI_GORUNUM.log
+DEGISEN_DOSYALAR_16_12_2026_KROKI_GORUNUM.txt
+Silinen dosya: 0

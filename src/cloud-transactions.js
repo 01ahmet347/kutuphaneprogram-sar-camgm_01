@@ -1,3 +1,4 @@
+import { assertReportDeskAccess, reportDeskWaitPatch } from './restriction-policy.js';
 import { activityCooldownExempt, breakGraceMs } from './activity-lifecycle.js';
 import { releaseUserFromDesk, json } from './sync-core.js';
 import { allowedBreakDuration, dailyBreakState, isHourlyBreakAvailable } from './break-policy.js';
@@ -80,6 +81,7 @@ export function createCloudActions({
   };
 
   const checkDeskAccess = (user, id) => {
+    assertReportDeskAccess(user, now());
     if (lostDeskToday(user, id)) {
       throw new Error(
         'İhlal nedeniyle kaybettiğiniz masayı bugün tekrar alamazsınız.'
@@ -872,6 +874,8 @@ export function createCloudActions({
           return { user, desks: [desk], alreadyApplied: true };
         }
 
+        assertReportDeskAccess(user, at);
+
         if (
           desk.status !== 'available' ||
           desk.occupant ||
@@ -1163,7 +1167,8 @@ export function createCloudActions({
             adminDeskOverrideDeskId: null,
             adminDeskOverrideSessionStart: null,
             strikes: Number(nextUser.strikes || 0) + 1,
-            ...applyViolationPolicy(nextUser, deskId, at)
+            ...applyViolationPolicy(nextUser, deskId, at),
+            ...reportDeskWaitPatch(nextUser, at, settings())
           };
         }
 

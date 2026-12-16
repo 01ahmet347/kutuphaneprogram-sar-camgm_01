@@ -1,0 +1,31 @@
+# Sarıçam GM Kütüphane Yönetim Sistemi – 2026.12.16.3
+Taban: Saricam_GM_2026-12-16_IHBAR_20DK_TEST.zip (2026.12.16.2). Bu paket, canlı veritabanına bağlanmadan hazırlanmış bağımsız test sürümüdür.
+
+## Yeni özellikler
+- Öğrenci, YP, halka açık canlı masa durumunda kroki ilk açılışta tamamı görünecek biçimde sığar. İki parmakla yakınlaştırma/uzaklaştırma, tek parmakla sürükleme, +/− ve Tamamını Gör. Yakınlaştırma ve sürükleme sırasında masa seçimi iptal edilir. Kroki editörü, koordinatlar, QR'lar ve durum renkleri korunmuştur. Lider paneline salt okunur, açıldığında canlı veri alan kroki bölümü eklenmiştir.
+- YP > Kullanıcılar > İhlal Ver (veya Düzenle > İhlal Ver ve Gerekçe Bildir). Yöneticinin düzenleyebildiği 1–300 karakterlik gerekçe, öğrencinin özel İhlal Bildirimleri alanına kaydedilir. İhlal, arşiv, gerekçe ve yönetici kimliği aynı Firestore transaction'ında yazılır. Aynı işlem kimliği tekrarlanırsa ikinci ihlal oluşmaz; belirsiz ağ yanıtında aynı sekmede yeniden deneyin. İzinli cihazlara ek FCM bildirimi mevcut push altyapısı üzerinden gönderilir; telefondaki push teslimi garanti değildir.
+- Manuel haksız ihbar ihlali mevcut 7 günlük ihlal geçmişine bir ihlal ekler ve iki ihlalde mevcut 7 günlük kısıtlama kuralını uygular. Bu işlem doğrudan masa boşaltmaz, mola hakkını veya QR'ları değiştirmez. İhbar sonucu masadan düşen kullanıcı için önceki 20 dakikalık tüm masa beklemesi ve aynı masa yasağı aynen korunmuştur. Günlük sayı düzeltmesi hâlâ kullanılabilir; yeni sürümde eşzamanlı ihlal nedeniyle artan sayacı eski düzenleme formunun yanlışlıkla geri yazması önlenir.
+- YP > Haftalık Yedek / Tercihler: varsayılan her 7 günde uyarı (ilk açılışta son onay yoksa hemen uyarı). 1–30 gün aralığı, uyarı metni, aç/kapat ve varsayılan haksız ihbar gerekçesi değiştirilebilir. Kaydedilmiş ihlal gerekçeleri değişmez.
+- Haftalık Verileri İndir (JSON): YP yetkisiyle mevcut sunucu koleksiyonlarını salt okunur olarak alır; başarısız okumada eksik dosya üretmez. İndirmenin disk üzerinde tamamlandığını tarayıcı doğrulayamadığı için kullanıcı açıp kontrol ettikten sonra Yedek Aldığımı Onayla'ya basar. Onay tarihi sunucuda saklanır, sonraki hatırlatma süresi bu tarihten hesaplanır. Eski ayrı kullanıcı, QR, log, ihlal arşivi indirmeleri korunmuştur.
+- YP > Kayıt / Google Form > Kütüphane İçerik Yönetimi: kayıt bilgilendirme uyarısı artık düzenlenip yayınlanabilir. Önceki PDF ve rehber değiştirilmeden kalır.
+
+## Veri güvenliği ve yayınlama
+- Bu paket üretime dağıtılmamış, gerçek Firebase verileri okunmamış/değiştirilmemiştir. Yeni koleksiyonlar yalnızca yetkili YP işlemi kullanıldığında oluşur: sgmAdminPreferences, sgmViolationNotices. Öğrenci sadece kendisine ait ihlal bildirimini okuyabilir; kayıt yazma yalnız doğrulanmış Yönetici API'sinden yapılır.
+- Eski öğrenci API'leri, masa/QR/kapanış/mola kodları, rezervasyon sınırları ve ortam değişkenleri değişmemiştir. Uygulama zorunlu yenileme veya oturum açma işlemi başlatmaz. Eski açık öğrenci ekranları eski arayüzü kullanabilir; yeni arayüzü görmek için güvenli bir zamanda sayfayı yenilemeleri gerekir.
+- Yedek dosyası kişisel veriler ve giriş bilgileri içerir. Şifreli, erişimi sınırlandırılmış kurum depolamasında saklayın; paylaşmayın. Panelin JSON yedeği tüm Firestore veritabanı değildir ve koleksiyonları farklı anlarda okur. API'ye özel lider, faaliyet, kayıt, PDF ve diğer özel koleksiyonlar için eski salt okunur tam yedek komutu gerekir:
+  `node scripts/backup-firestore.mjs /guvenli/yol/sgm-2026-12-16.json`
+  Güvenli yerel ortamda mevcut FIREBASE_ADMIN_PROJECT_ID, FIREBASE_ADMIN_CLIENT_EMAIL, FIREBASE_ADMIN_PRIVATE_KEY ve FIREBASE_APP_ID (veya VITE_FIREBASE_APP_ID) tanımlı olmalıdır. Kimlik bilgilerini ZIP veya Git'e yazmayın. Tam yedek de canlı koleksiyonları sıralı okur; tek bir andaki atomik görüntü değildir. Tam yedekleme dosyasını kullanıcı tarafından doğrulamadan yedek onayı vermeyin.
+- Önce mevcut üretim projesinin tam yedeğini alın ve dosyanın doğrulanabilir olduğunu kontrol edin. Üretim dışında, farklı Firebase proje ID'si ve appId ile bir test ortamında API, öğrenci bildirimi, Firestore kuralları ve kapanış/QR akışları sınanmalıdır. Üretim değişkenlerini veya appId'yi değiştirmeyin.
+- Önce ek kuralları mevcut kurallarla karşılaştırıp test ortamında deploy edin. Doğrulamadan sonra yalnız mevcut projeye güncel firestore.rules ve aynı sürümün Vercel API + ön yüzünü birlikte yayınlayın. Kuralların proje dışındaki özel ek izinleri varsa koruyun. Yeni kurallar eski veri alanlarını silmez. Firebase koleksiyonlarını sıfırlama, veri aktarımı, eski yedek geri yükleme veya toplu masa boşaltma işlemi çalıştırmayın.
+- Yayını kapanış sonrası, gerçek aktif masa bulunmadığından emin olduğunuz bir anda yapmanız önerilir. Yeni deploy'un canlı sistemde hiç kesintiye yol açmayacağını uzaktan garanti etmek mümkün değildir. Önceki sürümü rollback için saklayın; bir rollback sırasında yeni belge/ihlal geçmişini silmeyin.
+- YP yedek uyarısı ve bildirim tercihleri sadece YP'ye aittir. Haftalık uyarı otomatik indirme yapmaz. Yeni fonksiyon/Vercel endpoint eklenmedi; mevcut admin-maintenance ve send-push kullanıldı.
+
+## Test özeti
+- npm ci --ignore-scripts ve npm run build: başarılı. Vite yalnız mevcut büyük JS paketleri için boyut uyarısı verdi.
+- Aynı bağımlılıklarla taban: 236 testten 232 başarılı, 4 başarısız.
+- Yeni sürüm: 246 testten 242 başarılı, 4 başarısız. 10 yeni testin tamamı başarılı.
+- Tabanla ortak 4 başarısız test: üçü eski günün açık oturumu/ihbar ve day-recovery endpoint senaryoları, biri mevcut JSX SSR test aracının .jsx uzantısını doğrudan Node ile yükleyememesi. Kapsam dışı oldukları için bu paketle değiştirilmedi; canlı yayın öncesi ayrıca ele alınmalı.
+- Yerel Chromium mobil görünümünde 35 masanın tamamı sığdı, gerçek CDP touch pinch ve drag, +/−, Tamamını Gör doğrulandı; çalışma zamanı sayfa hatası yoktu. Bu testte canlı Firebase bağlantısı yoktur.
+- Firestore güvenlik kuralları kaynak düzeyinde test edildi; üretim veya Firebase Emulator üzerinde denenmedi. Sunucu işlemleri bellek içi transaction testleriyle sınandı. Gerçek Firebase/Vercel, iOS Safari ve FCM teslimi ayrıca doğrulanmalıdır.
+
+- Ayrı etkileşim testinde gerçek dokunma ile normal masa tıklaması, masa üstünde başlayan sürükleme/yakınlaştırmada yanlış seçimin oluşmaması ve bir sonraki normal tıklamanın çalışması doğrulandı.

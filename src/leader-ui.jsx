@@ -46,8 +46,9 @@ async function leaderRequest(auth,action,params={}) {
   return payload.result;
 }
 
-export function LeaderDashboard({auth,leader,onExit,onEnablePush}) {
+export function LeaderDashboard({auth,leader,onExit,onEnablePush,liveMap}) {
   const [queue,setQueue]=useState([]),[history,setHistory]=useState([]);
+  const [liveMapOpen,setLiveMapOpen]=useState(false);
   const [links,setLinks]=useState({});
   const [filter,setFilter]=useState(''),[selected,setSelected]=useState(null);
   const [reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false);
@@ -88,6 +89,7 @@ export function LeaderDashboard({auth,leader,onExit,onEnablePush}) {
         <p className="w-full text-xs text-slate-500">Google belgelerine erişim, ilgili Google hesabına ayrıca verilmiş izinlere bağlıdır.</p>
       </section>
       <MaintenancePanel call={(action,params)=>leaderRequest(auth,action,params)}/>
+      {liveMap && <section className="bg-white border rounded-2xl p-4"><details onToggle={e=>setLiveMapOpen(e.currentTarget.open)}><summary className="font-black cursor-pointer text-slate-800">Kütüphane Canlı Masa Durumu</summary>{liveMapOpen&&<div className="mt-3">{liveMap}</div>}</details></section>}
       <LeaderActivities call={(action,params)=>leaderRequest(auth,action,params)} onEnablePush={async()=>{const token=await onEnablePush();return leaderRequest(auth,'leader_push_register',{token});}}/>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Metric label="İncelenecek" number={queue.filter(u=>u.formVerified && u.reviewStatus==='pending').length}/>
@@ -142,6 +144,7 @@ function Metric({label,number}) {return <div className="rounded-2xl border bg-wh
 export function AdminLeaderManager({call}) {
   const [leaders,setLeaders]=useState([]),[history,setHistory]=useState([]);
   const [form,setForm]=useState({name:'',username:'',password:'',confirm:''});
+  const [detail,setDetail]=useState(null),[detailTab,setDetailTab]=useState('info'),[edit,setEdit]=useState({});
   const [passwordUser,setPasswordUser]=useState(''),[newPassword,setNewPassword]=useState('');
   const [links,setLinks]=useState({formUrl:'',codeListUrl:''});
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
@@ -159,6 +162,7 @@ export function AdminLeaderManager({call}) {
     try {await call(action,payload);setNotice('İşlem başarıyla kaydedildi.');await load();}
     catch(err){setError(err.message);} finally{setBusy(false);}
   };
+  const openDetail=async leader=>{setBusy(true);setError('');setDetail(null);try{const d=await call('admin_leader_detail',{username:leader.username});setDetail(d);setDetailTab('info');setEdit({name:d.leader.name,loginUsername:d.leader.loginUsername||d.leader.username,password:''});}catch(e){setError(e.message);}finally{setBusy(false);}};
   const add=async(e)=>{
     e.preventDefault();if(form.password!==form.confirm){setError('Şifre tekrarı uyuşmuyor.');return;}
     await perform('admin_leader_create',{name:form.name,username:form.username.toLowerCase(),password:form.password});
@@ -187,10 +191,11 @@ export function AdminLeaderManager({call}) {
     </div>
     <section className="bg-white rounded-2xl p-5 border space-y-3"><h3 className="font-black text-lg">Kayıtlı Liderler</h3>
       {leaders.map(leader=><div key={leader.username} className="p-3 border rounded-xl flex flex-wrap gap-3 items-center justify-between">
-        <div><p className="font-bold">{leader.name}</p><p className="text-xs text-slate-500">{leader.username} · {leader.active?'Aktif':'Pasif'}</p></div>
+        <button type="button" disabled={busy} onClick={()=>openDetail(leader)} className="text-left hover:text-blue-700"><p className="font-bold underline decoration-blue-300">{leader.name}</p><p className="text-xs text-slate-500">{leader.loginUsername||leader.username} · {leader.deleted?'Arşivlendi':leader.active?'Aktif':'Pasif'}</p></button>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} className={`${btn} bg-slate-100`} onClick={()=>{setPasswordUser(passwordUser===leader.username?'':leader.username);setNewPassword('');}}>Şifre Değiştir</button>
-          <button type="button" disabled={busy} className={`${btn} ${leader.active?'bg-red-100 text-red-700':'bg-green-100 text-green-700'}`} onClick={()=>perform('admin_leader_status',{username:leader.username,active:!leader.active},'Liderin panel erişimini değiştirmek istiyor musunuz?')}>{leader.active?'Pasifleştir':'Aktifleştir'}</button>
+          <button type="button" disabled={busy} className={`${btn} bg-blue-50 text-blue-800`} onClick={()=>openDetail(leader)}>Detaylar</button>
+          {!leader.deleted&&<><button type="button" disabled={busy} className={`${btn} bg-slate-100`} onClick={()=>{setPasswordUser(passwordUser===leader.username?'':leader.username);setNewPassword('');}}>Şifre Değiştir</button>
+          <button type="button" disabled={busy} className={`${btn} ${leader.active?'bg-red-100 text-red-700':'bg-green-100 text-green-700'}`} onClick={()=>perform('admin_leader_status',{username:leader.username,active:!leader.active},'Liderin panel erişimini değiştirmek istiyor musunuz?')}>{leader.active?'Pasifleştir':'Aktifleştir'}</button></>}
         </div>
         {passwordUser===leader.username && <div className="w-full flex flex-wrap items-end gap-2 p-2 bg-slate-50 rounded-xl">
           <label className="flex-1 text-sm font-medium">Yeni şifre (12+ karakter)<input type="password" autoComplete="new-password" minLength={12} maxLength={128} className={input} value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>
@@ -203,6 +208,11 @@ export function AdminLeaderManager({call}) {
       </div>)}
       {!leaders.length&&<p className="text-slate-500">Henüz lider eklenmedi.</p>}
     </section>
+    {detail&&<section className="bg-white rounded-2xl p-5 border border-blue-200 space-y-4"><div className="flex items-center justify-between gap-2"><h3 className="text-xl font-black">{detail.leader.name} · Lider Detayı</h3><button onClick={()=>setDetail(null)} className={`${btn} bg-slate-100`}>Geri</button></div><div className="flex flex-wrap gap-2">{[['info','Bilgiler'],['activities','Faaliyetler'],['history','İşlem Geçmişi']].map(([key,label])=><button key={key} onClick={()=>setDetailTab(key)} className={`${btn} ${detailTab===key?'bg-blue-700 text-white':'bg-slate-100'}`}>{label}</button>)}</div>
+      {detailTab==='info'&&<div className="space-y-3"><label className="block font-semibold">Ad Soyad<input className={input} value={edit.name} disabled={detail.leader.deleted} onChange={e=>setEdit({...edit,name:e.target.value})}/></label><label className="block font-semibold">Kullanıcı adı<input className={input} value={edit.loginUsername} disabled={detail.leader.deleted} onChange={e=>setEdit({...edit,loginUsername:e.target.value.toLowerCase()})}/></label><label className="block font-semibold">Yeni şifre (boş bırakılırsa değişmez)<input className={input} type="password" autoComplete="new-password" value={edit.password} disabled={detail.leader.deleted} onChange={e=>setEdit({...edit,password:e.target.value})}/></label><p className="text-xs text-slate-500">Eski şifre güvenli özet olarak saklanır ve gösterilemez.</p>{!detail.leader.deleted&&<div className="flex flex-wrap gap-2"><button disabled={busy||!edit.name.trim()||!edit.loginUsername||!!edit.password&&edit.password.length<12} className={`${btn} bg-blue-700 text-white`} onClick={async()=>{setBusy(true);setError('');try{await call('admin_leader_update',{username:detail.leader.username,...edit});await load();await openDetail(detail.leader);}catch(e){setError(e.message);}finally{setBusy(false);}}}>Bilgileri Güncelle</button><button disabled={busy} className={`${btn} bg-red-100 text-red-800`} onClick={async()=>{if(!window.confirm('Liderin erişimi kapatılacak; geçmiş faaliyetler korunacak. Silinsin mi?'))return;setBusy(true);try{await call('admin_leader_delete',{username:detail.leader.username});setDetail(null);await load();}catch(e){setError(e.message);}finally{setBusy(false);}}}>Lideri Sil</button></div>}</div>}
+      {detailTab==='activities'&&<div className="space-y-2">{detail.activities.length===0&&<p>Faaliyet kaydı yok.</p>}{detail.activities.map(a=><div key={a.id} className="rounded-xl border p-3"><p className="font-bold">{a.title}</p><p className="text-sm text-slate-600">{a.day} · {a.status}</p></div>)}</div>}
+      {detailTab==='history'&&<div className="space-y-2">{detail.history.length===0&&<p>İşlem kaydı yok.</p>}{detail.history.map((a,i)=><div key={`${a.id}-${i}`} className="rounded-xl border p-3"><p className="font-bold">{a.action}</p><p className="text-sm text-slate-600">{dateTime(a.at)} · {a.studentName||a.reason||''}</p></div>)}</div>}
+    </section>}
     <section className="bg-white rounded-2xl p-5 border"><h3 className="font-black text-lg mb-2">Lider İşlem Geçmişi</h3>
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b"><th className="p-2">Tarih</th><th className="p-2">Lider</th><th className="p-2">Öğrenci</th><th className="p-2">İşlem</th><th className="p-2">Gerekçe</th></tr></thead><tbody>
         {history.map(row=><tr key={row.id} className="border-b"><td className="p-2">{dateTime(row.at)}</td><td className="p-2">{row.leaderName} ({row.leaderId})</td><td className="p-2">{row.studentName} · {row.studentCode}</td><td className="p-2">{({leader_check:'Kontrol edildi',leader_restrict:'Kısıt uygulandı',leader_unrestrict:'Kısıt kaldırıldı'})[row.action]||row.action}</td><td className="p-2">{row.reason||'—'}</td></tr>)}

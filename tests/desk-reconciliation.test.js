@@ -143,3 +143,15 @@ test('normal close ends maintenance and preserves existing credentials and viola
 test('missed closing is recovered after opening only when still frozen',async()=>{
  const {items,collection}=mockFirestore();const at=Date.parse('2026-12-08T05:00:00Z');items.set('sgmConfig/maintenance',{frozen:true,startedAt:Date.parse('2026-12-07T18:30:00Z')});items.set('sgmDesks/9',{id:9,status:'occupied',occupant:'u1',qrCode:'QR'});items.set('sgmUsers/u1',{...baseUser});const result=await closeLibraryDay({at,collection,settings:{openTime:'07:00',closeTime:'22:00'}});assert.equal(result.day,'2026-12-07');assert.equal(items.get('sgmConfig/maintenance').frozen,false);assert.equal(items.get('sgmUsers/u1').pin,baseUser.pin);
 });
+
+test('large closing safely chunks over 500 users; daytime retry leaves new session unchanged',async()=>{
+ const {items,collection}=mockFirestore(),at=Date.parse('2026-12-16T19:00:00Z'),settings={openTime:'07:00',closeTime:'22:00'};
+ for(let i=0;i<720;i++)items.set(`sgmUsers/u${i}`,{id:`u${i}`,pin:'12345678',specialCode:'87654321',strikes:1,violationHistory:[1],breaks:{short:0,long:0}});
+ items.set('sgmDesks/1',{id:1,status:'occupied',occupant:'u0',qrCode:'ORIGINAL'});items.get('sgmUsers/u0').activeDeskId=1;
+ const first=await closeLibraryDay({at,collection,settings});assert.equal(first.partial,true);assert.equal(items.get('sgmDesks/1').occupant,null);assert.equal(items.get('sgmUsers/u0').activeDeskId,null);
+ assert.equal(items.get('sgmDailyClosures/2026-12-16').status,'partial');
+ const second=await closeLibraryDay({at:at+1000,collection,settings});assert.equal(second.partial,false);assert.equal(items.get('sgmDailyClosures/2026-12-16').status,'completed');
+ for(let i=0;i<720;i++){const u=items.get(`sgmUsers/u${i}`);assert.equal(u.breaksResetDate,'2026-12-17');assert.equal(u.pin,'12345678');assert.deepEqual(u.violationHistory,[1]);}
+ const newDesk={id:1,status:'occupied',occupant:'u2',qrCode:'ORIGINAL',sessionStartTime:Date.parse('2026-12-17T05:00:00Z')};items.set('sgmDesks/1',newDesk);items.get('sgmUsers/u2').activeDeskId=1;
+ const before=await closeLibraryDay({at:Date.parse('2026-12-17T05:01:00Z'),collection,settings});assert.equal(before.reason,'before_close');assert.deepEqual(items.get('sgmDesks/1'),newDesk);assert.equal(items.get('sgmUsers/u2').activeDeskId,1);
+});

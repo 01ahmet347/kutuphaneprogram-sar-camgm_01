@@ -1,0 +1,20 @@
+Önceki güncel ZIP ile karşılaştırma
+
+Değiştirilen:
+kutuphaneprogram-sar-camgm_01-main/App.jsx
+kutuphaneprogram-sar-camgm_01-main/firestore.rules
+kutuphaneprogram-sar-camgm_01-main/public/version.json
+kutuphaneprogram-sar-camgm_01-main/server/settings-update.js
+kutuphaneprogram-sar-camgm_01-main/src/authoritative-session.js
+kutuphaneprogram-sar-camgm_01-main/src/cloud-transactions.js
+kutuphaneprogram-sar-camgm_01-main/src/restriction-policy.js
+kutuphaneprogram-sar-camgm_01-main/src/version.js
+
+Eklenen:
+kutuphaneprogram-sar-camgm_01-main/GUNCELLEME_16_12_2026_IHBAR_BEKLEME.md
+kutuphaneprogram-sar-camgm_01-main/TEST_SONUCLARI_16_12_2026_IHBAR.log
+kutuphaneprogram-sar-camgm_01-main/tests/report-desk-wait-2026-12-16.test.js
+kutuphaneprogram-sar-camgm_01-main/DEGISEN_DOSYALAR_16_12_2026_IHBAR.txt
+
+Silinen: 0
+Değişmeyen: 149

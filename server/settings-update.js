@@ -5,12 +5,12 @@ const fail = (message, status = 400) => Object.assign(new Error(message), { stat
 const fields = new Set([
   'openTime','closeTime', 'shortBreakCount','longBreakCount','hourlyBreakEnabled',
   'hourlyBreakCount','shortBreakDuration','longBreakDuration','hourlyBreakDuration',
-  'breakCooldown','reportWaitTime','strikeLimit','reportsEnabled','useCustomLayout'
+  'breakCooldown','reportWaitTime','reportDeskWaitMinutes','strikeLimit','reportsEnabled','useCustomLayout','showKrokiZoomControls'
 ]);
 const limits = {
   shortBreakCount: [0, 50], longBreakCount: [0, 50], hourlyBreakCount: [0, 50],
   shortBreakDuration: [1, 240], longBreakDuration: [1, 240], hourlyBreakDuration: [1, 240],
-  breakCooldown: [30, 240], reportWaitTime: [1, 240], strikeLimit: [1, 100]
+  breakCooldown: [30, 240], reportWaitTime: [1, 240], reportDeskWaitMinutes: [1, 240], strikeLimit: [1, 100]
 };
 const clock = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const minutes = value => Number(value.slice(0,2))*60 + Number(value.slice(3,5));
@@ -32,7 +32,7 @@ export function validateSettingsPatch(patch, old = {}) {
       throw fail('Geçersiz sayı: ' + field);
     }
   }
-  for (const field of ['hourlyBreakEnabled','reportsEnabled','useCustomLayout']) {
+  for (const field of ['hourlyBreakEnabled','reportsEnabled','useCustomLayout','showKrokiZoomControls']) {
     if (field in patch && typeof patch[field] !== 'boolean') throw fail('Geçersiz ayar: ' + field);
   }
   const next = {...old, ...patch};

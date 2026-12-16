@@ -44,7 +44,7 @@ export async function reviewStudent({action,userId,reason,leader,collection=data
     const [snap,tombstone]=await Promise.all([tx.get(userRef),tx.get(tombstoneRef)]);
     if (!snap.exists || tombstone.exists) throw fail('Öğrenci bulunamadı.',404);
     const user=snap.data();
-    if (user.formGateEnabled!==true || isFormGatePending(user)) throw fail('Öğrencinin Google Form gönderimi henüz doğrulanmadı.',409);
+    if (user.formGateEnabled!==true || user.registrationFormStatus!=='verified' || isFormGatePending(user)) throw fail('Öğrencinin Google Form gönderimi henüz doğrulanmadı.',409);
     if (action==='leader_check' && user.formInfoRestricted===true) throw fail('Önce form bilgisi kısıtını kaldırın.',409);
     if (action==='leader_unrestrict' && user.formInfoRestricted!==true) throw fail('Kaldırılabilecek bilgi hatası kısıtı bulunamadı.',409);
     if (action==='leader_restrict' && user.formInfoRestricted===true) throw fail('Öğrenci zaten bilgi hatası nedeniyle kısıtlı.',409);

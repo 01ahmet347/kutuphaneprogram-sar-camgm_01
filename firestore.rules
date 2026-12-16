@@ -40,7 +40,7 @@ service cloud.firestore {
 
     match /artifacts/{appId}/public/data/sgmConfig/{documentId} {
       allow read: if signedIn() && (documentId != 'reservationPolicy' || isAdminFor(appId));
-      allow write: if isAdminFor(appId) && !libraryFrozen(appId) && !(documentId in ['maintenance', 'reservationPolicy']);
+      allow write: if isAdminFor(appId) && !libraryFrozen(appId) && !(documentId in ['maintenance', 'reservationPolicy']) && documentId != 'closingHealth';
     }
 
     // Mevcut oturum ve mola alanları yalnızca güvenilir Admin SDK API'leri
@@ -64,7 +64,7 @@ service cloud.firestore {
         'pendingDeskDeadline', 'adminDeskOverrideDeskId',
         'adminDeskOverrideSessionStart', 'lastBreakSession', 'lastAutoBreakRelease',
         'lastActiveTime', 'maintenanceWorkPause', 'gmDeskAccessAt', 'deskReleasedAt', 'deskReclaimDeskId',
-        'deskReclaimAllowedAt', 'activityUsedDay', 'mergeDay', 'mergeCount'
+        'deskReclaimAllowedAt', 'reportDeskWaitUntil', 'activityUsedDay', 'mergeDay', 'mergeCount'
       ]);
     }
 
@@ -75,7 +75,7 @@ service cloud.firestore {
         'blocked', 'pendingApproval', 'restrictedUntil', 'restrictionReason',
         'canReport', 'reportPermissionPolicyVersion', 'reportPermissionRestrictionUntil',
         'reportPermissionRestoredAt', 'restrictionClearedAt',
-        'formGateEnabled', 'registrationFormStatus', 'formVerifiedAt', 'formInfoRestricted',
+        'adminManualActivatedAt', 'formGateEnabled', 'registrationFormStatus', 'formVerifiedAt', 'formInfoRestricted',
         'formInfoRestrictionReason', 'formInfoRestrictionAt', 'formInfoRestrictionBy',
         'leaderReviewStatus', 'leaderReviewedBy', 'leaderReviewedAt',
         'verifiedEmailHash', 'formGateEmailRequired', 'registrationDeviceHash', 'deviceBindingUpdatedAt', 'formSubmissionId'
@@ -104,14 +104,24 @@ service cloud.firestore {
       allow write: if isAdminFor(appId);
     }
 
+    // Gerekçeli ihlal bildirimleri diğer öğrencilerden gizlidir; sadece API yazar.
+    match /artifacts/{appId}/public/data/sgmViolationNotices/{id} {
+      allow read: if isAdminFor(appId) || isStudent(resource.data.userId);
+      allow write: if false;
+    }
+    match /artifacts/{appId}/public/data/sgmAdminPreferences/{id} {
+      allow read: if isAdminFor(appId);
+      allow write: if false;
+    }
+
     // Fallback kuralı özel API kontrolündeki koleksiyonların kurallarını aşamaz.
     // Firestore üst üste eşleşen kuralları OR ile değerlendirir; bu istisna zorunludur.
     function protectedApiCollection(bucket) {
       return bucket in [
-        'sgmLeaders', 'sgmLeaderAudit', 'sgmLeaderConfig',
+        'sgmLeaders', 'sgmLeaderAudit', 'sgmLeaderConfig', 'sgmLeaderLoginAliases', 'sgmLibraryContent',
         'sgmFormSubmissions', 'sgmLeaderLoginAttempts', 'sgmRegistrationEmails', 'sgmRegistrationDevices', 'sgmDeviceChangeRequests', 'sgmFormEmails',
         'sgmActivities', 'sgmActivityApplications', 'sgmActivityAudit', 'sgmBreakPushOutbox',
-        'sgmUsers', 'sgmDesks', 'sgmMessages', 'sgmConfig', 'sgmAdminSessions', 'sgmReservationCounters'
+        'sgmUsers', 'sgmDesks', 'sgmMessages', 'sgmConfig', 'sgmAdminSessions', 'sgmReservationCounters', 'sgmViolationNotices', 'sgmAdminPreferences'
       ];
     }
     match /artifacts/{appId}/public/data/sgmReservationCounters/{id} { allow read, write: if false; }

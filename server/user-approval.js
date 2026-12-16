@@ -63,7 +63,7 @@ export async function approveAccounts({ ids, collection, runTransaction, now = D
 
 // Kullanıcı düzenleme arka plandaki senkronizasyondan ayrı yürütülür.
 // Eski yönetici formu, daha yeni bir onayı/cezayı geri çeviremez.
-export async function updateAdminAccount({ id, patch, expectedPermission, collection, runTransaction, now = Date.now }) {
+export async function updateAdminAccount({ id, patch, expectedPermission, expectedStrikes, collection, runTransaction, now = Date.now }) {
   if (!validId(id) || !patch || typeof patch !== 'object' || Array.isArray(patch) ||
       Object.keys(patch).length === 0 || Object.keys(patch).some(key => !editFields.has(key))) {
     throw failed('Geçersiz kullanıcı değişikliği.');
@@ -88,6 +88,7 @@ export async function updateAdminAccount({ id, patch, expectedPermission, collec
     const [snapshot, tombstone] = await Promise.all([tx.get(ref), tx.get(tombstoneRef)]);
     if (!snapshot.exists || tombstone.exists) throw failed('Hesap silinmiş veya bulunamadı.', 409);
     const remote = snapshot.data();
+    if ('strikes' in patch && expectedStrikes !== undefined && (!Number.isSafeInteger(expectedStrikes) || expectedStrikes !== Number(remote.strikes || 0))) throw failed('İhlal sayısı başka bir işlemle değişti. Güncel listeyi yenileyin.',409);
     if (modifiesPermissions && permissionFields.some(key => comparable(remote, key) !== comparable(expectedPermission, key))) {
       throw failed('Bu hesabın kısıtı başka bir işlemle değişmiş. Güncel listeyi yenileyip tekrar deneyin.', 409);
     }

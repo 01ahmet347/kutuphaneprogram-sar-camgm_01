@@ -21,12 +21,14 @@ export default async function handler(req, res) {
       const snap = await dataCollection('sgmAudit').doc(logId).get();
       if (!snap.exists) return res.status(409).json({ success: false, message: 'Bildirim kaydı henüz sunucuya ulaşmadı.' });
       const event = snap.data();
-      if (event.userId !== userId || event.actorFirebaseUid !== caller.uid || !['İHBAR', 'İHBAR_MISAFIR', 'ADMIN_MASA_MESAJI'].includes(event.type)) {
+      if (event.userId !== userId || event.actorFirebaseUid !== caller.uid || !['İHBAR', 'İHBAR_MISAFIR', 'ADMIN_MASA_MESAJI', 'IHLAL_ADMIN'].includes(event.type)) {
         return res.status(403).json({ success: false, message: 'Bu bildirim için yetkiniz yok.' });
       }
-      if (event.type === 'ADMIN_MASA_MESAJI' && caller.admin !== true) return res.status(403).json({ success: false, message: 'Yönetici yetkisi gerekli.' });
+      if (['ADMIN_MASA_MESAJI','IHLAL_ADMIN'].includes(event.type) && caller.admin !== true) return res.status(403).json({ success: false, message: 'Yönetici yetkisi gerekli.' });
       notificationType = event.type; deskId = event.deskId;
-      if (event.type === 'ADMIN_MASA_MESAJI') {
+      if (event.type === 'IHLAL_ADMIN') {
+        title = 'İhlal Bildirimi'; body = 'Hesabınıza 1 ihlal işlenmiştir. Gerekçeyi sistemde İhlal Bildirimleri bölümünde görüntüleyebilirsiniz.';
+      } else if (event.type === 'ADMIN_MASA_MESAJI') {
         title = event.notificationTitle || 'Yönetici Masa Kontrol Mesajı'; body = event.notificationBody || event.message;
       } else {
         const config = await dataCollection('sgmConfig').doc('settings').get();

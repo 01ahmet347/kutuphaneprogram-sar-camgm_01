@@ -1,0 +1,31 @@
+Değişen orijinal dosyalar:
+App.jsx
+api/admin-maintenance.js
+api/admin-student-create.js
+api/cron-close.js
+api/server-time.js
+firestore.rules
+public/version.json
+server/daily-close.js
+server/form-status.js
+server/form-verification.js
+server/leader-auth.js
+server/leader-review.js
+src/authoritative-session.js
+src/leader-ui.jsx
+src/version.js
+tests/desk-reconciliation.test.js
+
+Yeni dosyalar:
+GUNCELLEME_16_12_2026_YAYIN_KONTROLU.md
+TEST_SONUCLARI_16_12_2026.log
+server/library-content.js
+server/manual-form-approval.js
+src/library-content-ui.jsx
+tests/leader-alias-2026-12-16.test.js
+tests/registration-content-2026-12-16.test.js
+
+Silinen dosyalar:
+Yok
+
+Değişmeden korunan orijinal dosya sayısı: 133

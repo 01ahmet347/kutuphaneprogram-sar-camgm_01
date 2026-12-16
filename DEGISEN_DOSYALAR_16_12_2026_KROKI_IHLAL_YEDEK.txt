@@ -1,0 +1,29 @@
+Eski paket dosyalari: 161
+Aynen korunan: 151
+Degisen: 10
+Yeni: 10
+Silinen: 0
+
+DEGISEN:
+kutuphaneprogram-sar-camgm_01-main/App.jsx
+kutuphaneprogram-sar-camgm_01-main/api/admin-maintenance.js
+kutuphaneprogram-sar-camgm_01-main/api/send-push.js
+kutuphaneprogram-sar-camgm_01-main/firestore.rules
+kutuphaneprogram-sar-camgm_01-main/public/version.json
+kutuphaneprogram-sar-camgm_01-main/server/library-content.js
+kutuphaneprogram-sar-camgm_01-main/server/user-approval.js
+kutuphaneprogram-sar-camgm_01-main/src/leader-ui.jsx
+kutuphaneprogram-sar-camgm_01-main/src/library-content-ui.jsx
+kutuphaneprogram-sar-camgm_01-main/src/version.js
+
+EKLENEN:
+kutuphaneprogram-sar-camgm_01-main/server/admin-preferences.js
+kutuphaneprogram-sar-camgm_01-main/server/manual-violation.js
+kutuphaneprogram-sar-camgm_01-main/src/admin-preferences.js
+kutuphaneprogram-sar-camgm_01-main/src/admin-safety-ui.jsx
+kutuphaneprogram-sar-camgm_01-main/src/kroki-viewport.js
+kutuphaneprogram-sar-camgm_01-main/src/kroki-viewport.jsx
+kutuphaneprogram-sar-camgm_01-main/tests/kroki-violation-backup-2026-12-16.test.js
+kutuphaneprogram-sar-camgm_01-main/GUNCELLEME_16_12_2026_KROKI_IHLAL_YEDEK.md
+kutuphaneprogram-sar-camgm_01-main/TEST_SONUCLARI_16_12_2026_KROKI_IHLAL_YEDEK.log
+kutuphaneprogram-sar-camgm_01-main/DEGISEN_DOSYALAR_16_12_2026_KROKI_IHLAL_YEDEK.txt

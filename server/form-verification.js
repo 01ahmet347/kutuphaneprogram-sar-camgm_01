@@ -54,7 +54,7 @@ export async function acceptFormSubmission({code,submissionId,email,collection=d
     if (user.formGateEnabled === true && user.registrationFormStatus !== 'verified') {
       tx.update(userRef,{registrationFormStatus:'verified',formVerifiedAt:at,formSubmissionId:submissionId,
         ...(emailHash ? {verifiedEmailHash:emailHash} : {}),
-        pendingApproval:false,restrictionReason:user.pendingApproval ? '' : user.restrictionReason || '',
+        ...(Number(user.adminManualActivatedAt)>0 ? {} : {pendingApproval:false,restrictionReason:user.pendingApproval ? '' : user.restrictionReason || ''}),
         leaderReviewStatus:'pending'});
     }
     tx.create(submissionRef,{code,userId:uid,receivedAt:at});

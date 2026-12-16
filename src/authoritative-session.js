@@ -14,7 +14,7 @@ export const USER_SESSION_FIELDS = Object.freeze([
   'activeDeskId', 'activeDeskRole', 'pendingDeskId', 'pendingDeskDeadline',
   'adminDeskOverrideDeskId', 'adminDeskOverrideSessionStart', 'breaks',
   'breaksResetDate', 'lastBreakSession', 'maintenanceWorkPause', 'lastActiveTime', 'gmDeskAccessAt',
-  'deskReclaimDeskId', 'deskReclaimAllowedAt', 'deskReleasedAt',
+  'deskReclaimDeskId', 'deskReclaimAllowedAt', 'deskReleasedAt', 'reportDeskWaitUntil',
   'lastAutoBreakRelease', 'mergeDay', 'mergeCount', 'activityUsedDay'
 ]);
 export function withoutSessionWrites(patch, bucket) {
@@ -42,7 +42,7 @@ export function safeBreakCountdown(desk, currentServerTime) {
 export const ACCOUNT_PERMISSION_FIELDS = Object.freeze([
   'blocked', 'pendingApproval', 'restrictedUntil', 'restrictionReason',
   'canReport', 'reportPermissionPolicyVersion', 'reportPermissionRestrictionUntil',
-  'restrictionClearedAt', 'formGateEnabled', 'registrationFormStatus', 'formVerifiedAt',
+  'restrictionClearedAt', 'adminManualActivatedAt', 'formGateEnabled', 'registrationFormStatus', 'formVerifiedAt',
   'formInfoRestricted', 'formInfoRestrictionReason', 'formInfoRestrictionAt',
   'formInfoRestrictionBy', 'leaderReviewStatus', 'leaderReviewedAt', 'leaderReviewedBy',
   'verifiedEmailHash', 'formGateEmailRequired', 'registrationDeviceHash', 'deviceBindingUpdatedAt', 'formSubmissionId'
