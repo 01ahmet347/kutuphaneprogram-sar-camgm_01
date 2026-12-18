@@ -5,7 +5,7 @@ export function qrCameraError(error) {
   if (/NotFound|DevicesNotFound|Overconstrained|no camera|no device|requested device/i.test(message)) return 'Uygun kamera bulunamadı. Kamerası olan bir cihazdan tekrar deneyin.';
   if (/NotReadable|TrackStart|could not start|in use|busy/i.test(message)) return 'Kamera açılamadı. Kamerayı kullanan diğer uygulamaları kapatıp tekrar deneyin.';
   if (/secure|https|SecurityError/i.test(message)) return 'Kamera için güvenli (HTTPS) bağlantı gerekiyor. Uygulamayı normal tarayıcınızdan açın.';
-  return 'Kamera başlatılamadı. Kamera iznini ve bağlantınızı kontrol ederek tekrar deneyin.';
+  return 'Kamera başlatılamadı. Kamerayı kapatıp tekrar deneyin veya tarayıcı kamera ayarlarını kontrol edin.';
 }
 
 // Serialize start/stop so reopening never races a previous permission prompt or stop.
@@ -30,8 +30,8 @@ export function createQrCameraQueue({ loadEngine, createHost, onStatus, onDecode
         try {
           if (canceled) return;
           let Engine;
-          try { Engine = await loadEngine(); }
-          catch { fail('QR motoru yüklenemedi. İnternet bağlantınızı kontrol edin. Tekrar olmazsa sayfayı yenileyin.'); return; }
+          try { Engine = await loadEngine(); if (typeof Engine !== 'function') throw new Error('QR motoru hazır değil'); }
+          catch (error) { console.warn('QR motoru:', error?.name || 'load_error'); fail('QR motoru başlatılamadı. Kamera işlemini tekrar deneyin. Sorun sürerse, aktif sürelerinizi kontrol ederek sayfayı yenileyin.'); return; }
           if (canceled) return;
           status('starting');
           host = createHost();

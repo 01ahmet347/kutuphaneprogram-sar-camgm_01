@@ -127,7 +127,7 @@ test('student report and presence verification are transactional and scoped to a
   const db=memoryDatabase({
     'sgmUsers/reporter':{...user('reporter'),activeDeskId:2,canReport:true,name:'R'},
     'sgmUsers/target':{...user('target'),activeDeskId:1,name:'T',specialCode:'12345678'},
-    'sgmDesks/1':{...desk(1),status:'occupied',occupant:'target'},
+    'sgmDesks/1':{...desk(1),status:'occupied',occupant:'target',sessionStartTime:900},
     'sgmDesks/2':{...desk(2),status:'occupied',occupant:'reporter'}
   });
   const api=actions(db);

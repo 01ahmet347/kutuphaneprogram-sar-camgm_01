@@ -1,3 +1,4 @@
+import { recoverPreviousDayDesks } from '../server/morning-recovery.js';
 import { prepareTrackedReport, writeTrackedReport, readLinkedReview, recordReportTimeout } from '../server/report-review.js';
 import { assertNotFrozen, maintenanceRef } from '../server/maintenance-mode.js';
 import { recordServerOperation } from '../server/management-v2.js';
@@ -72,6 +73,7 @@ const handler = createStudentDeskHandler({
 
     return {
       ...actions,
+      recoverStale: ({userId}) => recoverPreviousDayDesks({collection:dataCollection,userId}),
       frozenNow: () => maintenance.frozen === true,
       closedNow: () => outsideLibraryHours(Date.now(), settings.openTime || '07:00', settings.closeTime || '22:00'),
 

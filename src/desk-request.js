@@ -1,10 +1,27 @@
 // Leave is an idempotent server transaction. A second request is safe when
 // mobile data drops after the first write but before the HTTP response.
+const actionLabels = {
+  reserve: 'Masa rezervasyonu', claim: 'Masa QR doğrulaması', cancel: 'Rezervasyon iptali',
+  expire: 'Süre kontrolü', 'break-start': 'Mola başlatma', 'break-end': 'Moladan dönüş',
+  'break-repair': 'Mola kontrolü', report: 'İhbar', verify: 'Masadayım doğrulaması', leave: 'Masa bırakma'
+};
+function transportError(action, error) {
+  const label = actionLabels[action] || 'Masa işlemi';
+  const reason = error?.name === 'AbortError' || error?.name === 'TimeoutError'
+    ? 'Sunucu zamanında yanıt vermedi.' : 'Sunucuyla bağlantı kurulamadı.';
+  return new Error(label + ' işleminin sonucu doğrulanamadı. ' + reason +
+    (action === 'leave' ? ' Masa henüz boş kabul edilmiyor.' : action === 'break-end' ? ' Mola dönüşü sunucuda doğrulanmadan tamamlanmış sayılmaz. Kalan süreyi kontrol edin.' : '') +
+    ' Güncel masa durumunu kontrol edip gerekirse tekrar deneyin.');
+}
 export async function requestStudentDesk({ action, input = {}, getToken, fetcher = fetch, timeoutMs = 12000 }) {
   const maxAttempts = action === 'leave' ? 2 : 1;
   let refreshToken = false;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const token = await getToken(refreshToken);
+    let token;
+    try { token = await getToken(refreshToken); } catch (error) {
+      if (/network|timeout|unavailable/i.test(String(error?.code||''))) throw transportError(action,error);
+      throw new Error('Öğrenci oturumu doğrulanamadı. Bağlantınızı ve mevcut oturumunuzu kontrol edin.');
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     let retry = false;
@@ -27,9 +44,9 @@ export async function requestStudentDesk({ action, input = {}, getToken, fetcher
         throw new Error(payload?.message || fallback);
       }
     } catch (error) {
-      if (!retry && (error?.name === 'AbortError' || error instanceof TypeError)) {
+      if (!retry && (error?.name === 'AbortError' || error?.name === 'TimeoutError' || error instanceof TypeError)) {
         retry = action === 'leave' && attempt < maxAttempts - 1;
-        if (!retry) throw new Error('Masa bırakma isteği sunucuda doğrulanamadı. Mobil internet bağlantısını kontrol edip tekrar deneyin. Masa henüz boş kabul edilmiyor.');
+        if (!retry) throw transportError(action,error);
       } else if (!retry) throw error;
     } finally {
       clearTimeout(timeout);

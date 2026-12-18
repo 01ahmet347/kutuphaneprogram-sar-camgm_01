@@ -30,7 +30,7 @@ test('closing during permission prompt stops old camera before reopening', async
   const gate=deferred(); const f=fixture({startGate:gate}); f.queue.start(); await flush(); f.queue.cancel(); f.scanners[0].callback('old'); f.queue.start(); await flush(); assert.equal(f.scanners.length,1); gate.resolve(); await flush(); await flush(); assert.equal(f.scanners.length,2); assert.ok(f.events.indexOf('stop:1')<f.events.indexOf('start:2')); assert.deepEqual(f.decodes,[]); f.queue.cancel(); await flush();
 });
 test('engine failure becomes a visible error and allows retry',async()=>{
-  let n=0; const f=fixture({loadEngine:async()=>{n++;throw Error('chunk');}}); f.queue.start(); await flush(); assert.match(f.errors[0],/QR motoru yüklenemedi/); f.queue.start(); await flush(); assert.equal(n,2); assert.equal(f.errors.length,2);
+  let n=0; const f=fixture({loadEngine:async()=>{n++;throw Error('chunk');}}); f.queue.start(); await flush(); assert.match(f.errors[0],/QR motoru başlatılamadı/); assert.doesNotMatch(f.errors[0],/İnternet bağlantınızı kontrol edin/); f.queue.start(); await flush(); assert.equal(n,2); assert.equal(f.errors.length,2);
 });
 test('camera permission denial is explained, resources cleaned',async()=>{
   const gate=deferred(); const f=fixture({startGate:gate}); f.queue.start(); await flush(); gate.reject(Object.assign(new Error('Permission denied'),{name:'NotAllowedError'})); await flush(); assert.match(f.errors[0],/Kamera izni/); assert.ok(f.events.includes('clear:1')); assert.ok(f.events.includes('remove:1')); assert.match(qrCameraError('NotReadableError'),/diğer uygulamaları/);
@@ -40,6 +40,6 @@ test('unresolved startup has a visible timeout; late completion is stopped on cl
 });
 test('scanner uses same-origin bundled library and unchanged QR action dispatch',()=>{
   const app=readFileSync(new URL('../App.jsx',import.meta.url),'utf8'); const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')); const lock=JSON.parse(readFileSync(new URL('../package-lock.json',import.meta.url),'utf8'));
-  assert.equal(pkg.dependencies['html5-qrcode'],'2.3.8'); assert.equal(lock.packages['node_modules/html5-qrcode'].version,'2.3.8'); assert.match(app,/import\('html5-qrcode'\)/); assert.doesNotMatch(app,/unpkg\.com\/html5-qrcode/); assert.match(app,/Tekrar Dene/);
+  assert.equal(pkg.dependencies['html5-qrcode'],'2.3.8'); assert.equal(lock.packages['node_modules/html5-qrcode'].version,'2.3.8'); assert.match(app,/import\s+\{\s*Html5Qrcode\s*\}\s+from\s+'html5-qrcode'/); assert.doesNotMatch(app,/import\('html5-qrcode'\)/); assert.match(app,/loadEngine: \(\) => Html5Qrcode/); assert.doesNotMatch(app,/unpkg\.com\/html5-qrcode/); assert.match(app,/Tekrar Dene/);
   for(const [mode,fn] of [['claim','claimDesk'],['verify','handleVerifyImHere'],['return_break','returnFromBreak'],['report','handleReportScan'],['admin_query','handleAdminQueryScan']]) assert.ok(app.includes(`scannerConfig.mode === '${mode}') ${fn}(qrData)`));
 });

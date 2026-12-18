@@ -20,7 +20,7 @@ function fakeDb(source) {
       const value = await callback({
         get: async key => {
           if (typeof key === 'string') return {
-            exists: () => records.has(key), data: () => clone(records.get(key)), ref: key
+            id:key.split('/')[1], exists: () => records.has(key), data: () => clone(records.get(key)), ref: key
           };
           return { docs: [...records].filter(([path]) => path.startsWith(`${key.name}/`))
             .map(([path, data]) => ({ id: path.split('/')[1], ref: path, data: () => clone(data) })) };
@@ -137,4 +137,51 @@ test('only authenticated student can call the day-recovery endpoint without desk
   await handler({ method: 'POST', body: { action: 'recover-stale' } }, res);
   assert.equal(res.code, 200);
   assert.deepEqual(res.data.result, { recoveredDesks: 1, recoveredUsers: 1 });
+});
+
+test('legacy day-recovery is authenticated and only receives the verified caller id',async()=>{
+ const calls=[];
+ const handler=createStudentDeskHandler({authenticateStudent:async req=>req.authenticated?'student-a':null,createActions:async()=>({recoverStale:async arg=>{calls.push(arg);return {recoveredDesks:0,recoveredUsers:0};}})});
+ const res=()=>({setHeader(){},status(code){this.code=code;return this;},json(data){this.data=data;return this;}});
+ const denied=res();await handler({method:'POST',body:{action:'recover-stale',userId:'other'}},denied);assert.equal(denied.code,401);assert.deepEqual(calls,[]);
+ const allowed=res();await handler({method:'POST',authenticated:true,body:{action:'recover-stale',userId:'other'}},allowed);assert.equal(allowed.code,200);assert.deepEqual(calls,[{userId:'student-a'}]);
+});
+test('scoped recovery clears only caller-owned previous day desk, preserves new and unrelated students',async()=>{
+ const db=fakeDb({
+   'sgmConfig/settings':{closeTime:'22:00'},'sgmUsers/a':{activeDeskId:8,pin:'original',breaks:{short:2},strikes:1},
+   'sgmUsers/b':{activeDeskId:9,pin:'other'},'sgmDesks/8':{id:8,status:'reported',occupant:'a',sessionStartTime:old,qrCode:'QR-8',reportReviewId:'old'},
+   'sgmDesks/9':{id:9,status:'occupied',occupant:'b',sessionStartTime:old,qrCode:'QR-9'}
+ });
+ const unchanged=clone(db.records.get('sgmDesks/9'));
+ assert.deepEqual(await recoverPreviousDayDesks({at:morning,collection:db.collection,userId:'a'}),{recoveredDesks:1,recoveredUsers:1});
+ assert.equal(db.records.get('sgmDesks/8').qrCode,'QR-8');assert.equal(db.records.get('sgmUsers/a').pin,'original');assert.equal(db.records.get('sgmUsers/a').strikes,1);assert.deepEqual(db.records.get('sgmDesks/9'),unchanged);assert.equal(db.records.get('sgmUsers/b').activeDeskId,9);
+});
+test('scoped recovery refuses a shared seat, a fresh seat, a deleted user and frozen system',async()=>{
+ const base={'sgmConfig/settings':{closeTime:'22:00'},'sgmUsers/a':{activeDeskId:8},'sgmDesks/8':{id:8,status:'occupied',occupant:'a',sessionStartTime:old,qrCode:'QR-8'}};
+ for(const patch of [
+   {'sgmDesks/8':{...base['sgmDesks/8'],guestOccupant:'b',guestSessionStartTime:today}},
+   {'sgmDesks/8':{...base['sgmDesks/8'],sessionStartTime:today}},
+   {'sgmDeletedUsers/a':{id:'a'}}
+ ]){
+   const db=fakeDb({...base,...patch});assert.deepEqual(await recoverPreviousDayDesks({at:morning,collection:db.collection,userId:'a'}),{recoveredDesks:0,recoveredUsers:0});assert.equal(db.writes.length,0);
+ }
+ const frozen=fakeDb({...base,'sgmConfig/maintenance':{frozen:true}});await assert.rejects(recoverPreviousDayDesks({at:morning,collection:frozen.collection,userId:'a'}),/donduruldu/);assert.equal(frozen.writes.length,0);
+});
+test('old owner report is cancelled without changing an independent shared guest or QR',async()=>{
+ const db=fakeDb({
+   'sgmDesks/8':{id:8,status:'reported',occupant:'owner',guestOccupant:'guest',guestSessionStartTime:today,sessionStartTime:old,reportIssuedAt:morning-300000,reportEndTime:morning,qrCode:'QR-8'},
+   'sgmUsers/owner':{activeDeskId:8,strikes:1},'sgmUsers/guest':{activeDeskId:8,activeDeskRole:'guest',strikes:0}
+ });
+ const result=await createActions(db).expireDesk(8);assert.equal(result.mode,'closing_grace');assert.equal(db.records.get('sgmDesks/8').guestOccupant,'guest');assert.equal(db.records.get('sgmDesks/8').qrCode,'QR-8');assert.equal(db.records.get('sgmUsers/owner').strikes,1);assert.equal(db.records.get('sgmUsers/guest').activeDeskId,8);
+});
+test('configured overnight closing is respected when deciding if a report session is current',()=>{
+ const at=Date.parse('2026-10-22T22:30:00Z'); // 01:30 Istanbul next day
+ const start=Date.parse('2026-10-22T16:00:00Z'); // 19:00, before midnight but same open session
+ assert.equal(hasCurrentOwnerSession({occupant:'student',sessionStartTime:start},at,'02:00'),true);
+ assert.equal(hasPreviousClosingSession({occupant:'student',sessionStartTime:start},at,'02:00'),false);
+});
+
+test('always-open schedule does not label earlier active sessions as stale',()=>{
+ assert.equal(hasCurrentOwnerSession({occupant:'student',sessionStartTime:old},morning,'00:00','00:00'),true);
+ assert.equal(hasPreviousClosingSession({occupant:'student',sessionStartTime:old},morning,'00:00','00:00'),false);
 });

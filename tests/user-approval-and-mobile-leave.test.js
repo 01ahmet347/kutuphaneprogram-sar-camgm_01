@@ -144,3 +144,13 @@ test('partial approval response cannot replace a real GM code, PIN, desk or stri
   assert.equal(merged.strikes,4);
   assert.deepEqual(merged.breaks,{short:1});
 });
+
+test('break-end transport failure identifies moladan dönüş, not masa bırakma, without retry or false success',async()=>{
+ let calls=0;
+ await assert.rejects(requestStudentDesk({action:'break-end',getToken:async()=> 'token',fetcher:async()=>{calls++;throw new TypeError('Failed to fetch');}}),e=>/Moladan dönüş/.test(e.message)&&!/Masa bırakma isteği/.test(e.message));
+ assert.equal(calls,1);
+ await assert.rejects(requestStudentDesk({action:'break-end',getToken:async()=>{throw Object.assign(new Error('offline'),{code:'auth/network-request-failed'});},fetcher:async()=>{throw new Error('must not call');}}),/Moladan dönüş/);
+});
+test('server rejection during QR return preserves its real reason rather than a generic connection error',async()=>{
+ await assert.rejects(requestStudentDesk({action:'break-end',getToken:async()=> 'token',fetcher:async()=>({ok:false,status:409,json:async()=>({message:'Mola süreniz doldu.'})})}),/Mola süreniz doldu/);
+});

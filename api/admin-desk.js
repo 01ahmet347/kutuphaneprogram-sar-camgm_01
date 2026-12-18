@@ -81,7 +81,7 @@ export default async function handler(req, res) {
           message:`Masa ${deskId} için yetkili yönetici boş masa ihbarı başlattı.`,
           actorId:'ADMIN',actorFirebaseUid:admin.uid,actorSessionId:admin.adminSessionId,actorInfo:'Yönetici'};
         const ref=(b,i)=>dataCollection(b).doc(String(i));
-        const prepared=await prepareTrackedReport({tx,ref,event,desk:{...desk,id:deskId},target:userSnap.data(),reporter:null,settings:{},at});
+        const prepared=await prepareTrackedReport({tx,ref,event,desk:{...desk,id:deskId},target:userSnap.data(),reporter:null,settings:{},at,supportsImmediate:req.body?.supportsImmediate===true});
         const nextDesk=prepared.release?.nextDesk||{...desk,status:'reported',reportIssuedAt:at,reportVerifiedAt:null,reportEndTime:at+300000,reportReviewId:eventId};
         writeTrackedReport({tx,ref,prepared,event,at});
         if(!prepared.release)tx.update(deskRef,{status:'reported',reportIssuedAt:at,reportVerifiedAt:null,reportEndTime:at+300000,reportReviewId:eventId});

@@ -3,6 +3,7 @@ import { violationPolicyPatch, reportDeskWaitPatch } from '../src/restriction-po
 import { releaseUserFromDesk } from '../src/sync-core.js';
 import { istanbulDayKey } from '../src/break-policy.js';
 import { lastConfiguredClosingAt } from '../src/closing-visibility.js';
+import { hasCurrentOwnerSession } from '../src/desk-day-safety.js';
 import { outsideLibraryHours } from '../src/closing-schedule.js';
 import { assertNotFrozen } from './maintenance-mode.js';
 
@@ -21,12 +22,14 @@ const notify = (tx,ref,id,userId,at,reason,kind) => {
 };
 
 // All reads must happen before the calling transaction starts writing.
-export async function prepareTrackedReport({tx,ref,event,desk,target,reporter,settings,at}) {
+export async function prepareTrackedReport({tx,ref,event,desk,target,reporter,settings,at,supportsImmediate=true}) {
   const targetId=event.userId;
   const [track,config,m] = await Promise.all([tx.get(ref(TRACK,targetId)),tx.get(ref('sgmConfig','settings')),tx.get(ref('sgmConfig','maintenance'))]);
   const effective=data(config)||settings;
   if(outsideLibraryHours(at,effective.openTime||'07:00',effective.closeTime||'22:00'))throw fail('Kütüphane şu anda kapalı.');
+  if(!hasCurrentOwnerSession(desk,at,effective.closeTime||'22:00',effective.openTime||'07:00'))throw fail('Masa durumu değişti veya oturum tarihi doğrulanamadı.');
   const plan=addReportEntry(data(track),{id:event.id,kind:'received',at,settings:effective,cutoff:cutoff(at,effective,data(m),target)});
+  if(plan.repeated&&!supportsImmediate)throw fail('Bu ekran eski sürümde. İkinci ihbar henüz uygulanmadı. Çıkış yapmadan, uygun zamanda sayfayı yenileyip tekrar deneyin.');
   const predecessor=plan.triggerIds.length===1?data(await tx.get(ref(REVIEW,plan.triggerIds[0]))):null;
   let release=null;
   if(plan.repeated)release=await preparePenalty({tx,ref,userId:targetId,user:target,desk,settings:effective,at});

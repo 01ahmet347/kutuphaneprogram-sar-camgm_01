@@ -25,6 +25,14 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
       if (!uid) return res.status(401).json({ ok: false, error: 'unauthenticated' });
 
       const { action, deskId, deviceId, qrCode, type, secondType, targetUserId, requestId, closingOnly, expectedDeadline } = req.body || {};
+      // A legacy client may request recovery without a desk number. The
+      // production implementation confines recovery to its authenticated account.
+      if(action==='recover-stale'){
+        const actions=await createActions();
+        if(actions.frozenNow?.())return res.status(409).json({ok:false,error:'library_frozen',message:'Sistem geçici olarak donduruldu.'});
+        if(typeof actions.recoverStale!=='function')return res.status(409).json({ok:false,message:'Masa kurtarma servisi kullanılamıyor.'});
+        return res.status(200).json({ok:true,result:await actions.recoverStale({userId:uid})});
+      }
       if (!['reserve', 'claim', 'cancel', 'expire', 'break-start', 'break-end', 'break-repair', 'report', 'verify', 'leave'].includes(action) ||
           !Number.isInteger(Number(deskId)) || Number(deskId) < 1 || Number(deskId) > 35 ||
           ['reserve', 'claim'].includes(action) &&
@@ -73,7 +81,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
             ...(action === 'reserve' || action === 'claim' ? { deviceId } : {}),
             ...(action === 'claim' || action === 'break-end' || action === 'verify' ? { qrCode } : {}),
             ...(action === 'break-start' ? { type, secondType, requestId } : {}),
-            ...(action === 'report' ? { targetUserId } : {})
+            ...(action === 'report' ? { targetUserId, supportsImmediate: req.body?.supportsImmediate === true } : {})
           });
       if (!result) return res.status(200).json({ ok: true, result: null });
       if(recordOperation && !result.alreadyApplied && ['claim','leave','break-end','verify','cancel'].includes(action) && !(action==='break-end'&&result.user?.lastBreakSession?.activityCooldownExempt!==undefined)) await recordOperation({action,actorId:uid,actorRole:'student',userId:uid,deskId:Number(deskId),reference:result.eventId||result.at||result.desk?.sessionStartTime});

@@ -1,3 +1,4 @@
+import { hasCurrentOwnerSession, lastIstanbulClosingAt } from './desk-day-safety.js';
 import { assertReportDeskAccess, reportDeskWaitPatch } from './restriction-policy.js';
 import { activityCooldownExempt, breakGraceMs } from './activity-lifecycle.js';
 import { releaseUserFromDesk, json } from './sync-core.js';
@@ -28,14 +29,7 @@ export function createCloudActions({
   const deletedRef = id => ref('sgmDeletedUsers', id);
   // Turkey has used UTC+03:00 year-round since 2016. No violation may be
   // created for an unresolved report after that day's 22:00 closing.
-  const lastClosingAt = at => {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date(at));
-    const values = Object.fromEntries(parts.map(part => [part.type, Number(part.value)]));
-    const today = Date.UTC(values.year, values.month - 1, values.day, 19, 0);
-    return at >= today ? today : today - 86400000;
-  };
+  const lastClosingAt = at => settings().openTime===settings().closeTime&&settings().openTime ? 0 : lastIstanbulClosingAt(at, settings().closeTime || '22:00');
 
   const requireUser = (snap, deleted) => {
     if (snapshotExists(deleted) || !snapshotExists(snap)) {
@@ -546,7 +540,7 @@ export function createCloudActions({
         return { desk: nextDesk, user: nextUser, at };
       }),
 
-    reportDesk: ({ userId, deskId, targetUserId }) =>
+    reportDesk: ({ userId, deskId, targetUserId, supportsImmediate = true }) =>
       runTransaction(db, async tx => {
         const [
           reporterSnap,
@@ -587,6 +581,7 @@ export function createCloudActions({
           userId === targetUserId ||
           desk.occupant !== targetUserId ||
           desk.status !== 'occupied' ||
+          !hasCurrentOwnerSession(desk, at, settings().closeTime || '22:00', settings().openTime || '07:00') ||
           Number(reporter.activeDeskId || 0) === Number(deskId) ||
           Number(target.activeDeskId || 0) !== Number(deskId)
         ) {
@@ -624,7 +619,7 @@ export function createCloudActions({
           deviceInfo: String(reporter.deviceId || '')
         };
 
-        const prepared = reportTracking ? await reportTracking.prepare({tx,ref,event,desk,target,reporter:{...reporter,id:userId},settings:settings(),at}) : null;
+        const prepared = reportTracking ? await reportTracking.prepare({tx,ref,event,desk,target,reporter:{...reporter,id:userId},settings:settings(),at,supportsImmediate}) : null;
         if(prepared){
           if(prepared.release) nextDesk=prepared.release.nextDesk;
           else nextDesk={...nextDesk,reportReviewId:eventId};
@@ -1128,10 +1123,18 @@ export function createCloudActions({
           return { desk: after, user: u.data(), verified: true, mode: 'approval_grace', at };
         }
 
+        const sessionStart = Number(desk.sessionStartTime || 0);
+        const priorSession = Number.isFinite(sessionStart) && sessionStart > 0 && sessionStart <= lastClosingAt(at);
         if (mode === 'report_timeout' &&
-            Number(desk.reportIssuedAt || Number(deadline) - 300000) < lastClosingAt(at)) {
+            (priorSession || Number(desk.reportIssuedAt || Number(deadline) - 300000) < lastClosingAt(at))) {
+          if (desk.guestOccupant && desk.guestOccupant !== userId) {
+            // Do not evict or overwrite an independent legacy guest on a stale report.
+            const after = {...desk,status:'occupied',reportEndTime:null,reportIssuedAt:null,reportVerifiedAt:null,reportReviewId:null};
+            tx.set(deskRef(deskId),after);
+            return {desk:after,user:snapshotExists(u)?u.data():null,mode:'closing_grace',at};
+          }
           // A late cleanup must not convert a report cancelled at closing into a penalty.
-          const after = releaseUserFromDesk(desk, userId);
+          const after = {...releaseUserFromDesk(desk, userId),reportReviewId:null};
           const current = snapshotExists(u) ? u.data() : null;
           const next = current && Number(current.activeDeskId) === Number(deskId)
             ? { ...current, activeDeskId: null, activeDeskRole: null,

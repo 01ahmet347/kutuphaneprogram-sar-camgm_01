@@ -256,3 +256,16 @@ test('late false report before new desk session does not clear the current occup
  const old=structuredClone(f.rows.get('sgmDesks/1'));f.at(start+mins(2));await f.review(r.eventId,'false');
  assert.deepEqual(f.rows.get('sgmDesks/1'),old);assert.equal(f.rows.get('sgmUsers/a').activeDeskId,4);assert.equal(f.rows.get('sgmDesks/4').occupant,'a');
 });
+
+test('legacy report screen cannot silently apply second report and claim a five-minute grace',async()=>{
+ const f=fixture();await report(f);f.at(start+mins(1));await verify(f);f.at(start+mins(2));
+ const count=f.writes.length;
+ await assert.rejects(f.actions.reportDesk({userId:'c',deskId:1,targetUserId:'a',supportsImmediate:false}),/İkinci ihbar henüz uygulanmadı/);
+ assert.equal(f.writes.length,count);assert.equal(f.rows.get('sgmDesks/1').occupant,'a');assert.equal(f.rows.get('sgmUsers/a').strikes,0);
+ const result=await f.actions.reportDesk({userId:'c',deskId:1,targetUserId:'a',supportsImmediate:true});
+ assert.equal(result.immediate,true);assert.equal(f.rows.get('sgmDesks/1').occupant,null);
+});
+test('first report from legacy screen preserves normal five-minute warning',async()=>{
+ const f=fixture(),r=await f.actions.reportDesk({userId:'b',deskId:1,targetUserId:'a',supportsImmediate:false});
+ assert.equal(r.immediate,false);assert.equal(r.waitMinutes,5);assert.equal(r.desk.status,'reported');
+});

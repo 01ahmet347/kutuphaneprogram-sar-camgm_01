@@ -4,6 +4,8 @@ import { DEFAULT_ADMIN_PREFERENCES } from './src/admin-preferences.js';
 import { KrokiViewport } from './src/kroki-viewport.jsx';
 import { AdminLibraryContent, RegistrationGuide, RulesDocument, useLibraryContent } from './src/library-content-ui.jsx';
 import { createQrCameraQueue } from './src/qr-camera-session.js';
+// Kamera motoru ilk uygulama paketiyle yüklenir; eski sekmeler sonradan değişen bir QR chunk istemez.
+import { Html5Qrcode } from 'html5-qrcode';
 import { MaintenancePanel, FrozenOverlay } from './src/maintenance-ui.jsx';
 import { activityCooldownExempt,managedActivity,breakGraceMs } from './src/activity-lifecycle.js';
 import { AuditCenter, ActivityHistory, FeedbackHistory, FeedbackReply } from './src/management-ui.jsx';
@@ -193,8 +195,9 @@ const hasSessionBeforeClosing = (desk, cutoff) => {
   if (desk.occupant) timestamps.push(Number(desk.sessionStartTime || 0));
   if (desk.guestOccupant) timestamps.push(Number(desk.guestSessionStartTime || 0));
   if (desk.pendingOccupant) timestamps.push(Number(desk.pendingDeskDeadline || 0) - 5 * 60 * 1000);
-  // Tarihi eksik eski kayıtlar açılışta temizlenir; yeni geçerli oturum varsa korunur.
-  return timestamps.length > 0 && timestamps.every(t => !Number.isFinite(t) || t <= 0 || t <= cutoff);
+  // Sadece kesin olarak önceki kapanıştan kalan bağlantılar temizlenir.
+  // Belirsiz zamanlı / yeni oturumlar yönetici kontrolüne bırakılır.
+  return timestamps.length > 0 && timestamps.every(t => Number.isFinite(t) && t > 0 && t <= cutoff);
 };
 const clearClosedDesk = desk => ({
   ...desk, status: desk.status === 'disabled' ? 'disabled' : 'available',
@@ -563,7 +566,7 @@ const ScannerModal = ({ isOpen, onClose, title, onScan, autoSubmit = false }) =>
   const queueRef = useRef(null);
   if (!queueRef.current) {
     queueRef.current = createQrCameraQueue({
-      loadEngine: async () => (await import('html5-qrcode')).Html5Qrcode,
+      loadEngine: () => Html5Qrcode,
       createHost: () => {
         if (!readerRef.current) return null;
         const host = document.createElement('div');
@@ -589,7 +592,7 @@ const ScannerModal = ({ isOpen, onClose, title, onScan, autoSubmit = false }) =>
     if (!isOpen || scannedData) return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraStatus('error');
-      setCameraError('Kamera kullanılamıyor. Uygulamayı HTTPS bağlantısıyla Chrome veya Safari üzerinden açın.');
+      setCameraError(!window.isSecureContext ? 'Kamera için güvenli HTTPS bağlantısı gerekli.' : 'Bu tarayıcı kamera erişimini desteklemiyor. Uygulamayı Chrome veya Safari üzerinden açın.');
       return;
     }
     return queueRef.current.start();
@@ -660,7 +663,7 @@ const ScannerModal = ({ isOpen, onClose, title, onScan, autoSubmit = false }) =>
                     ) : (
                       <>
                         <Camera className="w-12 h-12 text-slate-500 animate-pulse" />
-                        <p className="text-sm text-slate-300">{cameraStatus === 'starting' ? 'Kamera açılıyor... İzin istenirse onaylayın.' : cameraStatus === 'done' ? 'QR doğrulanıyor...' : 'QR motoru yükleniyor...'}</p>
+                        <p className="text-sm text-slate-300">{cameraStatus === 'starting' ? 'Kamera açılıyor... İzin istenirse onaylayın.' : cameraStatus === 'done' ? 'QR doğrulanıyor...' : 'Kamera hazırlanıyor...'}</p>
                       </>
                     )}
                   </div>
@@ -5927,7 +5930,7 @@ function MainApp() {
       let immediateReport=false;
       if (db) {
         try {
-          const result = await runStudentDeskAction('report', { deskId, targetUserId: notificationTargetUserId });
+          const result = await runStudentDeskAction('report', { deskId, targetUserId: notificationTargetUserId, supportsImmediate: true });
           reportWaitMinutes = result.waitMinutes || reportWaitMinutes;
           reportEventId = result.eventId;
           immediateReport=result.immediate===true;
@@ -6970,7 +6973,7 @@ function MainApp() {
       const response = await fetch('/api/admin-desk', {
         method:'POST',
         headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
-        body: JSON.stringify({action:'report',deskId:Number(deskId),
+        body: JSON.stringify({action:'report',deskId:Number(deskId),supportsImmediate:true,
           expectedOccupant:freshDesk?.occupant || null,
           expectedSessionStartTime:freshDesk?.sessionStartTime || null})
       });
