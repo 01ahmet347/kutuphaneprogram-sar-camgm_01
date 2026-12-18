@@ -314,10 +314,10 @@ test at tests/morning-safety.test.js:84:1
 ✖ a newly issued 07:15 report on an old session cannot cause a 07:20 violation (2.859321ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
   + actual - expected
-
+  
   + 'report_timeout'
   - 'closing_grace'
-
+  
       at TestContext.<anonymous> (file:///workspace/scratch/975c42b02b38/zoom-toggle/kutuphaneprogram-sar-camgm_01-main/tests/morning-safety.test.js:92:10)
       at async Test.run (node:internal/test_runner/test:1439:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
@@ -332,9 +332,9 @@ test at tests/morning-safety.test.js:84:1
 test at tests/morning-safety.test.js:131:1
 ✖ only authenticated student can call the day-recovery endpoint without deskId (0.763372ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-
+  
   400 !== 200
-
+  
       at TestContext.<anonymous> (file:///workspace/scratch/975c42b02b38/zoom-toggle/kutuphaneprogram-sar-camgm_01-main/tests/morning-safety.test.js:138:10)
       at async Test.run (node:internal/test_runner/test:1439:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {

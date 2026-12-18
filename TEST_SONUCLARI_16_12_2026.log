@@ -717,10 +717,10 @@ not ok 98 - a newly issued 07:15 report on an old session cannot cause a 07:20 v
   error: |-
     Expected values to be strictly equal:
     + actual - expected
-
+    
     + 'report_timeout'
     - 'closing_grace'
-
+    
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 'closing_grace'
@@ -746,9 +746,9 @@ not ok 100 - only authenticated student can call the day-recovery endpoint witho
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly equal:
-
+    
     400 !== 200
-
+    
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 200

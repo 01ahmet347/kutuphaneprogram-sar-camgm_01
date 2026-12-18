@@ -108,14 +108,14 @@ test('settings validation and write only new configuration fields, not users or 
  assert.deepEqual(f.writes.map(w=>w.key),['sgmConfig/settings']);
 });
 function comparisonFixture(){
- const users=[person('matched',null,'12345678'),person('missing',null,'23456789'),person('active',2,'34567890'),{...person('manual',null,'45678901'),formGateEnabled:false},{...person('verified',null,'56789012'),registrationFormStatus:'verified'},{...person('new',null,'67890123'),createdAt:start-mins(5)},person('pending',null,'78901234'),{...person('old',null,'89012345'),formGateEnabled:undefined}];
+ const users=[person('matched',null,'12345678'),person('missing',null,'23456789'),person('active',2,'34567890'),{...person('manual',null,'45678901'),formGateEnabled:false},{...person('verified',null,'56789012'),registrationFormStatus:'verified'},{...person('new',null,'67890123'),createdAt:start-mins(5)},person('pending',null,'78901234'),{...person('old',null,'89012345'),formGateEnabled:undefined},{...person('leader',null,'11111111'),role:'leader'},{...person('admin',null,'22222222'),role:'admin'},person('invalid',null,'bad-code')];
  const init=Object.fromEntries(users.map(u=>['sgmUsers/'+u.id,u]));for(let i=1;i<=35;i++)init['sgmDesks/'+i]=desk(i,i===2?'active':null);init['sgmDesks/4'].pendingOccupant='pending';return fake(init);
 }
 test('comparison exact match, duplicate codes, form-only and safety categories',async()=>{
  const f=comparisonFixture(),r=await previewCodeComparison(f.collection,{codes:['12345678','12345678','99999999']},'admin',()=>start);
- assert.equal(r.duplicates,1);assert.equal(r.counts.matched,1);assert.deepEqual(r.onlyForm,['99999999']);assert.equal(r.rows.filter(x=>!x.matched&&!x.protection).length,1);
- assert.equal(r.rows.find(x=>x.id==='manual').manual,true);assert.ok(r.rows.find(x=>x.id==='pending').protection);
- assert.ok(r.rows.find(x=>x.id==='verified').protection);assert.ok(!('pin' in r.rows[0]));
+ assert.equal(r.duplicates,1);assert.equal(r.counts.matched,1);assert.deepEqual(r.onlyForm,['99999999']);assert.equal(r.rows.filter(x=>!x.matched&&!x.protection).length,8);
+ assert.equal(r.rows.find(x=>x.id==='manual').manual,true);assert.equal(r.rows.find(x=>x.id==='pending').active,true);assert.equal(r.rows.find(x=>x.id==='pending').protection,'');
+ assert.equal(r.rows.find(x=>x.id==='verified').protection,'');assert.ok(r.rows.find(x=>x.id==='verified').warnings.length);assert.ok(r.rows.find(x=>x.id==='leader').protection);assert.ok(!('pin' in r.rows[0]));
  assert.deepEqual(f.writes.map(w=>w.key),['sgmCodeComparisonRuns/'+r.id]);
 });
 test('deletion is backed up atomically with marker and touches no desk or unrelated user',async()=>{
@@ -128,23 +128,88 @@ test('deletion is backed up atomically with marker and touches no desk or unrela
  assert.deepEqual((await comparisonBackup(f.collection,{runId:r.id},'admin2')).users,[snapshot]);
  assert.equal((await comparisonBackup(f.collection,{},'admin2')).backups[0].count,1);
 });
-test('reject empty/no-match file, protected ids, and a new reservation made after preview',async()=>{
- const f=comparisonFixture();await assert.rejects(previewCodeComparison(f.collection,{codes:[]},'admin',()=>start),/boş/);
- const wrong=await previewCodeComparison(f.collection,{codes:['99999999']},'admin',()=>start);
- await assert.rejects(applyCodeComparison(f.collection,{runId:wrong.id,operation:'delete',ids:['missing'],confirmation:'TAM FORM LISTESI'},'admin',()=>start),/geçersiz/);
- const r=await previewCodeComparison(f.collection,{codes:['12345678']},'admin',()=>start);
- await assert.rejects(applyCodeComparison(f.collection,{runId:r.id,operation:'delete',ids:['active'],confirmation:'TAM FORM LISTESI'},'admin',()=>start),/güvenli/);
- f.rows.get('sgmDesks/5').pendingOccupant='missing';
- const a=await applyCodeComparison(f.collection,{runId:r.id,operation:'delete',ids:['missing'],confirmation:'TAM FORM LISTESI'},'admin',()=>start+1);
- assert.equal(a.results[0].ok,false);assert.ok(f.rows.has('sgmUsers/missing'));assert.ok(!f.rows.has('sgmDeletedUsers/missing'));
+const compare=(f,codes=['12345678'])=>previewCodeComparison(f.collection,{codes},'admin',()=>start);
+const apply=(f,r,ids,extra={})=>applyCodeComparison(f.collection,{runId:r.id,operation:'delete',ids,confirmation:'TAM FORM LISTESI',...extra},'admin',()=>start+1);
+const ack=ids=>({activeConfirmation:'AKTIF OTURUMLARI ONAYLIYORUM',activeConfirmedIds:ids});
+test('empty/no-match lists and matched or privileged accounts cannot be deleted',async()=>{
+ const f=comparisonFixture();await assert.rejects(compare(f,[]),/boş/);
+ const wrong=await compare(f,['99999999']);await assert.rejects(apply(f,wrong,['missing']),/geçersiz/);
+ const r=await compare(f);
+ for(const id of ['matched','leader','admin'])await assert.rejects(apply(f,r,[id]),/güvenli/);
+ assert.equal(r.counts.active,2);assert.equal(r.counts.protected,2);
 });
-test('form verification after preview and partial desk data stop destructive mutations',async()=>{
- const f=comparisonFixture(),r=await previewCodeComparison(f.collection,{codes:['12345678']},'admin',()=>start);
+test('manual, verified, new, old and invalid-code students absent from form can be selected and deleted',async()=>{
+ const f=comparisonFixture(),r=await compare(f);
+ const ids=['manual','verified','new','old','invalid'];
+ const a=await apply(f,r,ids);
+ assert.equal(a.results.length,ids.length);assert.ok(a.results.every(x=>x.ok));
+ for(const id of ids){assert.ok(!f.rows.has('sgmUsers/'+id));assert.ok(f.rows.has('sgmDeletedUsers/'+id));}
+ assert.ok(f.rows.has('sgmUsers/active'));assert.ok(f.rows.has('sgmUsers/leader'));assert.ok(f.rows.has('sgmUsers/matched'));
+});
+test('active and reservation warnings require explicit acknowledgement; after confirmation release only selected links',async()=>{
+ const f=comparisonFixture();
+ f.rows.set('sgmDesks/3',{...desk(3,'matched')});
+ f.rows.set('sgmDesks/2',{...f.rows.get('sgmDesks/2'),status:'on_break',breakEndTime:start+mins(10),breakSessionId:'active-mola'});
+ f.rows.get('sgmUsers/active').lastBreakSession={id:'active-mola',status:'active',deskId:2};
+ f.rows.get('sgmDesks/4').pendingDeskDeadline=start+mins(5);
+ f.rows.get('sgmDesks/4').pendingDeviceId='test';
+ const before=structuredClone(f.rows.get('sgmUsers/active')),other=structuredClone(f.rows.get('sgmDesks/3'));
+ const r=await compare(f);
+ const no=await apply(f,r,['active','pending']);assert.ok(no.results.every(x=>x.confirmationRequired&&!x.ok));
+ assert.ok(f.rows.has('sgmUsers/active'));assert.ok(!f.rows.has('sgmDeletedUsers/active'));
+ const yes=await apply(f,r,['active','pending'],ack(['active','pending']));
+ assert.ok(yes.results.every(x=>x.ok));assert.equal(f.rows.get('sgmDesks/2').occupant,null);assert.equal(f.rows.get('sgmDesks/2').breakEndTime,null);
+ assert.equal(f.rows.get('sgmDesks/4').pendingOccupant,null);assert.equal(f.rows.get('sgmDesks/4').pendingDeskDeadline,null);
+ assert.equal(f.rows.get('sgmDesks/2').qrCode,'QR-2');assert.equal(f.rows.get('sgmDesks/4').qrCode,'QR-4');assert.deepEqual(f.rows.get('sgmDesks/3'),other);
+ const original=f.rows.get('sgmCodeComparisonBackups/'+r.id+'-active').user;assert.deepEqual(original,before);
+ const recovered=(await comparisonBackup(f.collection,{runId:r.id},'admin')).users.find(u=>u.id==='active');
+ assert.equal(recovered.activeDeskId,null);assert.equal(recovered.lastBreakSession.status,'cancelled');
+});
+test('reservation or new session created after preview needs a new warning and explicit confirmation',async()=>{
+ const f=comparisonFixture(),r=await compare(f);
+ f.rows.get('sgmDesks/5').pendingOccupant='missing';
+ let a=await apply(f,r,['missing'],ack(['missing']));assert.equal(a.results[0].confirmationRequired,true);
+ f.rows.get('sgmDesks/2').sessionStartTime=start+1;
+ a=await apply(f,r,['active'],ack(['active']));assert.equal(a.results[0].confirmationRequired,true);
+ const fresh=await compare(f);a=await apply(f,fresh,['missing','active'],ack(['missing','active']));
+ assert.ok(a.results.every(x=>x.ok));
+});
+test('preserve independently reserved seat, shared guest break and guest session when selected owner deleted',async()=>{
+ const f=comparisonFixture();
+ f.rows.get('sgmUsers/matched').activeDeskId=2;f.rows.get('sgmUsers/matched').activeDeskRole='guest';
+ f.rows.get('sgmUsers/matched').lastBreakSession={id:'guest-break',status:'active',startedAt:start-mins(3),type:'short'};
+ Object.assign(f.rows.get('sgmDesks/2'),{guestOccupant:'matched',guestSessionStartTime:start-mins(10),guestBreakEndTime:start+mins(12),pendingOccupant:'pending',pendingDeskDeadline:start+mins(5),pendingDeviceId:'pending-device'});
+ const old=structuredClone(f.rows.get('sgmUsers/matched')),r=await compare(f);
+ const a=await apply(f,r,['active'],ack(['active']));assert.equal(a.results[0].ok,true);
+ const d=f.rows.get('sgmDesks/2');assert.equal(d.occupant,'matched');assert.equal(d.guestOccupant,null);assert.equal(d.status,'on_break');assert.equal(d.breakEndTime,start+mins(12));assert.equal(d.sessionStartTime,start-mins(10));assert.equal(d.breakSessionId,'guest-break');assert.equal(d.pendingOccupant,'pending');assert.equal(d.pendingDeskDeadline,start+mins(5));assert.equal(d.qrCode,'QR-2');
+ assert.deepEqual(f.rows.get('sgmUsers/matched'),{...old,activeDeskRole:'owner'});
+});
+test('deleting only guest does not alter existing owner; deleting both clears both',async()=>{
+ for(const both of [false,true]){
+  const f=comparisonFixture();Object.assign(f.rows.get('sgmDesks/2'),{guestOccupant:'missing',guestSessionStartTime:start-mins(10),guestBreakEndTime:start+mins(5)});
+  Object.assign(f.rows.get('sgmUsers/missing'),{activeDeskId:2,activeDeskRole:'guest'});
+  const old=structuredClone(f.rows.get('sgmUsers/active')),r=await compare(f),ids=both?['active','missing']:['missing'];
+  const a=await apply(f,r,ids,ack(ids));assert.ok(a.results.every(x=>x.ok));const d=f.rows.get('sgmDesks/2');
+  assert.equal(d.guestOccupant,null);assert.equal(d.occupant,both?null:'active');assert.equal(d.qrCode,'QR-2');if(!both)assert.deepEqual(f.rows.get('sgmUsers/active'),old);
+ }
+});
+test('only actual desk owners are cleared; stale user pointer must not affect someone else',async()=>{
+ const f=comparisonFixture();f.rows.get('sgmUsers/missing').activeDeskId=2;
+ const old=structuredClone(f.rows.get('sgmDesks/2')),r=await compare(f);
+ const a=await apply(f,r,['missing'],ack(['missing']));assert.equal(a.results[0].ok,true);
+ assert.deepEqual(f.rows.get('sgmDesks/2'),old);
+});
+test('form verification after preview is not protection; missing desk data still stops mutations',async()=>{
+ const f=comparisonFixture(),r=await compare(f);
  f.rows.get('sgmUsers/missing').registrationFormStatus='verified';
- let a=await applyCodeComparison(f.collection,{runId:r.id,operation:'restrict',ids:['missing'],confirmation:'TAM FORM LISTESI'},'admin',()=>start);
- assert.equal(a.results[0].ok,false);assert.ok(!f.rows.get('sgmUsers/missing').blocked);
- f.rows.delete('sgmDesks/35');
- await assert.rejects(applyCodeComparison(f.collection,{runId:r.id,operation:'delete',ids:['missing'],confirmation:'TAM FORM LISTESI'},'admin',()=>start),/35 masa/);
+ const a=await apply(f,r,['missing'],{operation:'restrict'});assert.equal(a.results[0].ok,true);assert.equal(f.rows.get('sgmUsers/missing').blocked,true);
+ f.rows.delete('sgmDesks/35');await assert.rejects(apply(f,r,['missing']),/35 masa/);
+});
+test('active restriction needs acknowledgement but does not directly release the seat',async()=>{
+ const f=comparisonFixture(),r=await compare(f),d=structuredClone(f.rows.get('sgmDesks/2'));
+ const no=await apply(f,r,['active'],{operation:'restrict'});assert.equal(no.results[0].confirmationRequired,true);
+ const yes=await apply(f,r,['active'],{operation:'restrict',...ack(['active'])});assert.equal(yes.results[0].ok,true);
+ assert.equal(f.rows.get('sgmUsers/active').blocked,true);assert.deepEqual(f.rows.get('sgmDesks/2'),d);
 });
 test('paste and CSV only accept explicit code column, reject empty and malformed rows',()=>{
  assert.deepEqual(parseCodeText('12345678\n 23456789\n12345678'),['12345678','23456789','12345678']);
