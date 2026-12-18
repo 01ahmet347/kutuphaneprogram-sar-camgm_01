@@ -70,7 +70,6 @@ export function KrokiViewport({ elements, children, showZoomControls = false }) 
   }
   return <div className="space-y-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-slate-600">İki parmakla yakınlaştırın, sürükleyerek gezinin.</p>
       <div className="flex items-center gap-1">
         {showZoomControls === true && <>
         <button type="button" aria-label="Uzaklaştır" onClick={()=>zoom(1/1.3)} className="w-10 h-10 bg-white border rounded-lg font-black text-xl">−</button>

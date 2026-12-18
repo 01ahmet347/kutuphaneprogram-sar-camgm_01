@@ -1,3 +1,4 @@
+import { prepareTrackedReport, writeTrackedReport, readLinkedReview, recordReportTimeout } from '../server/report-review.js';
 import { assertNotFrozen, maintenanceRef } from '../server/maintenance-mode.js';
 import { recordServerOperation } from '../server/management-v2.js';
 import { getAuth } from 'firebase-admin/auth';
@@ -60,6 +61,7 @@ const handler = createStudentDeskHandler({
       runTransaction: (_db, callback) =>
         firestore.runTransaction(async tx => { await assertNotFrozen(tx,dataCollection); return callback(tx); }),
       reservationControl: true,
+      reportTracking:{prepare:prepareTrackedReport,write:writeTrackedReport,readLinked:readLinkedReview,recordTimeout:recordReportTimeout},
       ref,
       settings: () => settings,
       dayKey,

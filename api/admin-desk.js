@@ -1,3 +1,4 @@
+import { prepareTrackedReport, writeTrackedReport, cancelLinkedReport } from '../server/report-review.js';
 import { assertNotFrozen } from '../server/maintenance-mode.js';
 import { recordServerOperation } from '../server/management-v2.js';
 import { getAuth } from 'firebase-admin/auth';
@@ -76,13 +77,16 @@ export default async function handler(req, res) {
         if (!userSnap.exists || deletedSnap.exists || Number(userSnap.data().activeDeskId)!==deskId)
           throw Object.assign(new Error('Aktif kullanıcıyla masa eşleşmiyor.'),{status:409});
         const at = Date.now(), eventId = `admin-report-${deskId}-${at}-${Math.random().toString(36).slice(2,10)}`;
-        const nextDesk = {...desk,status:'reported',reportIssuedAt:at,reportVerifiedAt:null,reportEndTime:at+300000};
-        const auditRef = dataCollection('sgmAudit').doc(eventId);
-        tx.update(deskRef,{status:'reported',reportIssuedAt:at,reportVerifiedAt:null,reportEndTime:at+300000});
-        tx.create(auditRef,{id:eventId,time:at,type:'İHBAR',deskId,userId:desk.occupant,
+        const event={id:eventId,time:at,type:'İHBAR',deskId,userId:desk.occupant,
           message:`Masa ${deskId} için yetkili yönetici boş masa ihbarı başlattı.`,
-          actorId:'ADMIN',actorFirebaseUid:admin.uid,actorSessionId:admin.adminSessionId,actorInfo:'Yönetici'});
-        return {desks:[{...nextDesk,id:deskId}],targetUserId:desk.occupant,eventId,waitMinutes:5};
+          actorId:'ADMIN',actorFirebaseUid:admin.uid,actorSessionId:admin.adminSessionId,actorInfo:'Yönetici'};
+        const ref=(b,i)=>dataCollection(b).doc(String(i));
+        const prepared=await prepareTrackedReport({tx,ref,event,desk:{...desk,id:deskId},target:userSnap.data(),reporter:null,settings:{},at});
+        const nextDesk=prepared.release?.nextDesk||{...desk,status:'reported',reportIssuedAt:at,reportVerifiedAt:null,reportEndTime:at+300000,reportReviewId:eventId};
+        writeTrackedReport({tx,ref,prepared,event,at});
+        if(!prepared.release)tx.update(deskRef,{status:'reported',reportIssuedAt:at,reportVerifiedAt:null,reportEndTime:at+300000,reportReviewId:eventId});
+        tx.create(ref('sgmAudit',eventId),event);
+        return {desks:[{...nextDesk,id:deskId}],targetUserId:desk.occupant,eventId,waitMinutes:5,immediate:prepared.plan.repeated};
       });
       return res.status(200).json({ok:true,...result});
     }
@@ -128,8 +132,9 @@ export default async function handler(req, res) {
       if (action === 'cancel_report') {
         if (desk.status !== 'reported' || !desk.occupant)
           throw Object.assign(new Error('Güncel masada iptal edilecek ihbar yok.'), { status: 409 });
+        await cancelLinkedReport(tx,(b,i)=>dataCollection(b).doc(String(i)),desk,Date.now());
         const nextDesk = { ...desk, status: 'occupied', reportEndTime: null,
-          reportIssuedAt: null, reportVerifiedAt: null };
+          reportIssuedAt: null, reportVerifiedAt: null, reportReviewId:null };
         tx.set(deskRef, nextDesk);
         return { desks: [nextDesk], users: [] };
       }

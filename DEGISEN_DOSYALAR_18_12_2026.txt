@@ -1,0 +1,33 @@
+Sürüm 2026.12.18.1
+
+Değiştirilen dosyalar:
+App.jsx
+api/admin-desk.js
+api/admin-maintenance.js
+api/send-push.js
+api/student-desk.js
+firestore.rules
+public/version.json
+server/settings-update.js
+server/student-desk.js
+src/admin-safety-ui.jsx
+src/authoritative-session.js
+src/cloud-transactions.js
+src/kroki-viewport.jsx
+src/leader-ui.jsx
+src/management-ui.jsx
+src/version.js
+
+Eklenen dosyalar:
+src/report-tracking.js
+server/report-review.js
+server/code-comparison.js
+server/filtered-logs.js
+src/code-import.js
+src/approved-updates-ui.jsx
+tests/approved-updates-2026-12-18.test.js
+GUNCELLEME_18_12_2026_IHBAR_KAYIT_KONTROL.md
+TEST_SONUCLARI_18_12_2026.log
+DEGISEN_DOSYALAR_18_12_2026.txt
+
+Silinen dosya: 0

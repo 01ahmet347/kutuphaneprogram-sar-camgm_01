@@ -8,7 +8,7 @@ export const DESK_SESSION_FIELDS = Object.freeze([
   'pendingOccupant', 'pendingDeskRole', 'pendingDeskDeadline', 'pendingDeviceId',
   'breakEndTime', 'breakStartedAt', 'breakSessionId', 'breakType',
   'breakOwnerId', 'breakDurationMinutes', 'breakMergedType', 'activityId', 'activityExtraType', 'activityManaged', 'activityStartedAt', 'activityExtraMinutes', 'reportEndTime', 'reportIssuedAt',
-  'reportVerifiedAt'
+  'reportVerifiedAt', 'reportReviewId'
 ]);
 export const USER_SESSION_FIELDS = Object.freeze([
   'activeDeskId', 'activeDeskRole', 'pendingDeskId', 'pendingDeskDeadline',

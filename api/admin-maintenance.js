@@ -1,3 +1,6 @@
+import { previewCodeComparison, applyCodeComparison, comparisonBackup } from '../server/code-comparison.js';
+import { filteredLogsPage } from '../server/filtered-logs.js';
+import { listReportReviews, reviewReport, prepareTrackedReport, writeTrackedReport, readLinkedReview, recordReportTimeout } from '../server/report-review.js';
 import { issueManualViolation } from '../server/manual-violation.js';
 import { manageAdminPreferences } from '../server/admin-preferences.js';
 import { manageLibraryContent } from '../server/library-content.js';
@@ -20,7 +23,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
   const { action, userId, userIds, deskId, patch, expectedPermission, expectedStrikes } = req.body || {};
-  const newActions = ['admin_issue_violation','admin_preferences_get','admin_preferences_save','admin_preferences_confirm_backup','admin_content_warning','admin_content_get','admin_content_guide','admin_content_pdf','admin_content_delete','admin_form_activate','admin_leader_update','admin_leader_delete','admin_leader_detail','admin_maintenance_status','leader_maintenance_status','admin_maintenance_freeze','leader_maintenance_freeze','admin_maintenance_resume','leader_maintenance_resume','admin_maintenance_limit','admin_leader_list','admin_leader_create','admin_leader_password','admin_leader_status','admin_leader_activity_remove_permission','admin_leader_history','admin_leader_config','admin_leader_links','leader_queue','leader_history','leader_check','leader_restrict','leader_unrestrict',
+  const newActions = ['admin_report_list','admin_report_review','leader_report_list','leader_report_review','admin_compare_preview','admin_compare_apply','admin_compare_backup','admin_filtered_logs','admin_issue_violation','admin_preferences_get','admin_preferences_save','admin_preferences_confirm_backup','admin_content_warning','admin_content_get','admin_content_guide','admin_content_pdf','admin_content_delete','admin_form_activate','admin_leader_update','admin_leader_delete','admin_leader_detail','admin_maintenance_status','leader_maintenance_status','admin_maintenance_freeze','leader_maintenance_freeze','admin_maintenance_resume','leader_maintenance_resume','admin_maintenance_limit','admin_leader_list','admin_leader_create','admin_leader_password','admin_leader_status','admin_leader_activity_remove_permission','admin_leader_history','admin_leader_config','admin_leader_links','leader_queue','leader_history','leader_check','leader_restrict','leader_unrestrict',
     'leader_activity_list','leader_activity_create','leader_activity_decide','leader_activity_close','leader_activity_remove_request','leader_activity_remove','admin_activity_list','admin_activity_remove_decide','admin_activity_remove','leader_activity_start','leader_activity_finish','admin_activity_finish','admin_activity_history','admin_activity_detail','admin_activity_student_history','admin_audit_page','admin_feedback_reply','leader_push_register','leader_activity_bulk'];
   if (newActions.includes(action)) return handleNewAction(req, res, action);
   if (!['delete_user', 'expire', 'approve_user', 'approve_users', 'update_user', 'restore_report_permission','update_settings','close_history'].includes(action) ||
@@ -73,6 +76,7 @@ export default async function handler(req, res) {
     const settings = (await dataCollection('sgmConfig').doc('settings').get()).data() || {};
     const dayKey = at => getIstanbulDayKey(at ? new Date(at) : new Date());
     const actions = createCloudActions({
+      reportTracking:{prepare:prepareTrackedReport,write:writeTrackedReport,readLinked:readLinkedReview,recordTimeout:recordReportTimeout},
       db: firestore,
       runTransaction: (_db, callback) => firestore.runTransaction(async tx=>{await assertNotFrozen(tx,dataCollection);return callback(tx);}),
       ref: (bucket, id) => dataCollection(bucket).doc(String(id)),
@@ -118,7 +122,13 @@ async function handleNewAction(req,res,action) {
     const input=req.body||{};
     let result;
     const activityService=createActivityService({collection:dataCollection,maintenanceGuard:true});
-    if(action==='admin_issue_violation') result=await issueManualViolation({collection:dataCollection,input,actorId:decoded.uid});
+    if(['admin_report_list','leader_report_list'].includes(action))result=await listReportReviews(dataCollection,input);
+    else if(['admin_report_review','leader_report_review'].includes(action))result=await reviewReport({collection:dataCollection,input,actor:{id:decoded.uid,role:isLeaderAction?'leader':'admin',name:isLeaderAction?leader.name:'Yönetici'}});
+    else if(action==='admin_compare_preview') result=await previewCodeComparison(dataCollection,input,decoded.uid);
+    else if(action==='admin_compare_apply') result=await applyCodeComparison(dataCollection,input,decoded.uid);
+    else if(action==='admin_compare_backup') result=await comparisonBackup(dataCollection,input,decoded.uid);
+    else if(action==='admin_filtered_logs') result=await filteredLogsPage(dataCollection,input);
+    else if(action==='admin_issue_violation') result=await issueManualViolation({collection:dataCollection,input,actorId:decoded.uid});
     else if(action.startsWith('admin_preferences_')) result=await manageAdminPreferences({collection:dataCollection,action,input,actorId:decoded.uid});
     else if(action.startsWith('admin_content_')) result=await manageLibraryContent(action,input);
     else if(action==='admin_form_activate') result=await activatePendingFormAccount({userId:input.userId,actorId:decoded.uid,collection:dataCollection});

@@ -54,7 +54,7 @@ service cloud.firestore {
         'pendingDeskDeadline', 'pendingDeviceId', 'breakEndTime',
         'breakSessionId', 'breakStartedAt', 'breakType', 'breakOwnerId',
         'breakDurationMinutes', 'activityId', 'activityExtraType', 'activityManaged', 'activityStartedAt', 'activityExtraMinutes', 'breakMergedType', 'reportEndTime', 'reportIssuedAt',
-        'reportVerifiedAt'
+        'reportVerifiedAt', 'reportReviewId'
       ]);
     }
 
@@ -121,7 +121,7 @@ service cloud.firestore {
         'sgmLeaders', 'sgmLeaderAudit', 'sgmLeaderConfig', 'sgmLeaderLoginAliases', 'sgmLibraryContent',
         'sgmFormSubmissions', 'sgmLeaderLoginAttempts', 'sgmRegistrationEmails', 'sgmRegistrationDevices', 'sgmDeviceChangeRequests', 'sgmFormEmails',
         'sgmActivities', 'sgmActivityApplications', 'sgmActivityAudit', 'sgmBreakPushOutbox',
-        'sgmUsers', 'sgmDesks', 'sgmMessages', 'sgmConfig', 'sgmAdminSessions', 'sgmReservationCounters', 'sgmViolationNotices', 'sgmAdminPreferences'
+        'sgmUsers', 'sgmDesks', 'sgmMessages', 'sgmConfig', 'sgmAdminSessions', 'sgmReservationCounters', 'sgmViolationNotices', 'sgmAdminPreferences', 'sgmReportTracking', 'sgmReportReviews', 'sgmCodeComparisonRuns', 'sgmCodeComparisonBackups'
       ];
     }
     match /artifacts/{appId}/public/data/sgmReservationCounters/{id} { allow read, write: if false; }

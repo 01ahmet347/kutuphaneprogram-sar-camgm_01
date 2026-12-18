@@ -6,7 +6,7 @@ const fmt=t=>t?new Date(t).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'}):
 const label={waiting:'Yanıt bekliyor',reviewing:'İnceleniyor',answered:'Yanıtlandı',resolved:'Çözüldü'};
 const match=(v,q)=>String(v??'').toLocaleLowerCase('tr').includes(q.toLocaleLowerCase('tr'));
 const dateKey=t=>t?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul'}).format(new Date(t)):'';
-function downloadExcel(name,rows){
+export function downloadExcel(name,rows){
   // SpreadsheetML, Excel tarafından doğrudan açılır. Tüm hücreler metin: formül enjeksiyonu yok.
   const esc=x=>String(x??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Rapor"><Table>'+rows.map(r=>'<Row>'+r.map(x=>`<Cell><Data ss:Type="String">${esc(x)}</Data></Cell>`).join('')+'</Row>').join('')+'</Table></Worksheet></Workbook>';

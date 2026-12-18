@@ -86,6 +86,7 @@ export function createStudentDeskHandler({ authenticateStudent, createActions, a
         deadline: result.deadline,
         at: result.at,
         waitMinutes: result.waitMinutes,
+        immediate: result.immediate === true,
         leaveMode: result.mode,
         penaltyFree: result.penaltyFree === true,
         alreadyApplied: result.alreadyApplied === true,

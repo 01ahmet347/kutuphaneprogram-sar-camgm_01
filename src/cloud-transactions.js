@@ -20,7 +20,8 @@ export function createCloudActions({
   lostDeskToday,
   applyViolationPolicy,
   now = Date.now,
-  reservationControl = false
+  reservationControl = false,
+  reportTracking = null
 }) {
   const userRef = id => ref('sgmUsers', id);
   const deskRef = id => ref('sgmDesks', id);
@@ -599,7 +600,7 @@ export function createCloudActions({
         const eventId =
           `report-${deskId}-${at}-${Math.random().toString(36).slice(2, 9)}`;
 
-        const nextDesk = {
+        let nextDesk = {
           ...desk,
           status: 'reported',
           reportIssuedAt: at,
@@ -623,12 +624,19 @@ export function createCloudActions({
           deviceInfo: String(reporter.deviceId || '')
         };
 
-        tx.set(deskRef(deskId), nextDesk);
+        const prepared = reportTracking ? await reportTracking.prepare({tx,ref,event,desk,target,reporter:{...reporter,id:userId},settings:settings(),at}) : null;
+        if(prepared){
+          if(prepared.release) nextDesk=prepared.release.nextDesk;
+          else nextDesk={...nextDesk,reportReviewId:eventId};
+          reportTracking.write({tx,ref,prepared,event,at});
+        }
+        if(!prepared?.release) tx.set(deskRef(deskId), nextDesk);
         tx.create(ref('sgmAudit', eventId), event);
 
         return {
           desk: nextDesk,
-          user: target,
+          user: prepared?.release?.nextUser || target,
+          immediate: prepared?.plan.repeated === true,
           eventId,
           at,
           waitMinutes
@@ -1134,6 +1142,7 @@ export function createCloudActions({
           return { desk: after, user: next, mode: 'closing_grace', at };
         }
 
+        const linkedReview = mode==='report_timeout' && reportTracking ? await reportTracking.readLinked(tx,ref,desk,userId) : null;
         let nextDesk = releaseUserFromDesk(desk, userId);
         let nextUser = snapshotExists(u)
           ? refreshDailyFields(u.data())
@@ -1172,6 +1181,7 @@ export function createCloudActions({
           };
         }
 
+        if(linkedReview && nextUser)reportTracking.recordTimeout(tx,ref,linkedReview,u.data(),nextUser,at);
         if(legacyCounter)tx.set(legacyCounter.ref,legacyCounter.patch);
         tx.set(deskRef(deskId), nextDesk);
 

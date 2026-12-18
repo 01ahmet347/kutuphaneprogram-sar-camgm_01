@@ -1,3 +1,4 @@
+import { ReportReviewPanel } from './approved-updates-ui.jsx';
 import { MaintenancePanel } from './maintenance-ui.jsx';
 import React, { useEffect, useState } from 'react';
 import { LeaderActivities } from './activity-ui.jsx';
@@ -89,6 +90,7 @@ export function LeaderDashboard({auth,leader,onExit,onEnablePush,liveMap}) {
         <p className="w-full text-xs text-slate-500">Google belgelerine erişim, ilgili Google hesabına ayrıca verilmiş izinlere bağlıdır.</p>
       </section>
       <MaintenancePanel call={(action,params)=>leaderRequest(auth,action,params)}/>
+      <ReportReviewPanel leader call={(action,params)=>leaderRequest(auth,action,params)}/>
       {liveMap && <section className="bg-white border rounded-2xl p-4"><details onToggle={e=>setLiveMapOpen(e.currentTarget.open)}><summary className="font-black cursor-pointer text-slate-800">Kütüphane Canlı Masa Durumu</summary>{liveMapOpen&&<div className="mt-3">{liveMap}</div>}</details></section>}
       <LeaderActivities call={(action,params)=>leaderRequest(auth,action,params)} onEnablePush={async()=>{const token=await onEnablePush();return leaderRequest(auth,'leader_push_register',{token});}}/>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

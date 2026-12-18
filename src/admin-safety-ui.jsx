@@ -53,10 +53,10 @@ export function StudentViolationNotices({db,appId,userId,authUid}){
   return <section className="border border-red-200 bg-white rounded-2xl p-4 space-y-3">
     <h2 className="font-black text-red-800">İhlal Bildirimleri ({rows.length})</h2>
     <div role="status" className="rounded-xl bg-red-50 p-3 border border-red-100">
-      <div className="text-xs font-bold text-red-700">{dateTime(rows[0].time)} · 1 ihlal verildi</div>
+      <div className="text-xs font-bold text-red-700">{dateTime(rows[0].time)} · {rows[0].type==='IHBAR_TAKIP_BILDIRIMI'?'İhbar bilgilendirmesi':'1 ihlal verildi'}</div>
       <p className="mt-2 break-words whitespace-pre-wrap text-slate-800">{rows[0].reason}</p>
     </div>
-    {rows.length>1&&<details className="space-y-2"><summary className="font-bold text-sm cursor-pointer">Önceki ihlal bildirimleri</summary>{rows.slice(1).map(row=><div key={row.id} className="rounded-xl border p-3"><p className="text-xs text-slate-500">{dateTime(row.time)} · 1 ihlal</p><p className="break-words whitespace-pre-wrap">{row.reason}</p></div>)}</details>}
+    {rows.length>1&&<details className="space-y-2"><summary className="font-bold text-sm cursor-pointer">Önceki ihlal bildirimleri</summary>{rows.slice(1).map(row=><div key={row.id} className="rounded-xl border p-3"><p className="text-xs text-slate-500">{dateTime(row.time)} · {row.type==='IHBAR_TAKIP_BILDIRIMI'?'İhbar bilgilendirmesi':'1 ihlal'}</p><p className="break-words whitespace-pre-wrap">{row.reason}</p></div>)}</details>}
     {error&&<p role="status" className="text-xs text-amber-700">{error}</p>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import { ReportReviewPanel, ReportTrackingSettings, CodeComparisonPanel, FilteredLogsPanel } from './src/approved-updates-ui.jsx';
 import { ManualViolationForm, StudentViolationNotices, BackupReminder, AdminBackupPanel } from './src/admin-safety-ui.jsx';
 import { DEFAULT_ADMIN_PREFERENCES } from './src/admin-preferences.js';
 import { KrokiViewport } from './src/kroki-viewport.jsx';
@@ -5923,11 +5924,13 @@ function MainApp() {
       });
     } else {
       let reportEventId;
+      let immediateReport=false;
       if (db) {
         try {
           const result = await runStudentDeskAction('report', { deskId, targetUserId: notificationTargetUserId });
           reportWaitMinutes = result.waitMinutes || reportWaitMinutes;
           reportEventId = result.eventId;
+          immediateReport=result.immediate===true;
           applyCloudRows(result);
         } catch (error) {
           handleFirestoreQuotaError(error);
@@ -5938,6 +5941,10 @@ function MainApp() {
       }
       reportLog = addLog('İHBAR', `Masa ${deskId} ana kullanıcısı masada bulunmadığı gerekçesiyle ihbar edildi. Bildiren: ${name} (${identityNo})`, deskId, notificationTargetUserId, false, null, reportEventId ? { eventId: reportEventId } : null);
 
+      if(immediateReport){
+        closeMessage();
+        return showMessage('İhbar Alındı','Takip süresi içinde ikinci ihbar olduğu için masa kullanımı sonlandırıldı.','success');
+      }
       // Mevcut ihbar akışını değiştirmeden masa sahibinin telefonuna gerçek push gönder.
       sendServerPush({
         userId: notificationTargetUserId,
@@ -6970,6 +6977,7 @@ function MainApp() {
       const result = await response.json().catch(()=>null);
       if (!response.ok || result?.ok!==true) throw new Error(result?.message || 'İhbar sunucuya kaydedilemedi.');
       applyCloudRows({desks:result.desks});
+      if(result.immediate===true){showMessage('İkinci İhbar','Masa kullanımı doğrudan sonlandırıldı; bilgilendirme kaydedildi.','success');return;}
       // Bildirim, sunucuda kayıtlı audit olayına dayanır; öğrenciye ihbar edenin rolü açıklanmaz.
       const push = await sendServerPush({userId:result.targetUserId,type:'İHBAR',deskId,
         title:'Masanız İhbar Edildi!',body:`Masa ${deskId} ihbar edildi. 5 dakika içinde QR ile doğrulayın.`,logId:result.eventId});
@@ -8855,6 +8863,8 @@ function MainApp() {
                       { id: 'desks', icon: <MapPin className="w-5 h-5"/>, label: 'Kroki' },
                       { id: 'layout_editor', icon: <Edit3 className="w-5 h-5"/>, label: 'Kroki Editörü' },
                       { id: 'users', icon: <Users className="w-5 h-5"/>, label: 'Kullanıcılar' },
+                      { id: 'code_compare', icon: <Users className="w-5 h-5"/>, label: 'GM Kod Karşılaştırma' },
+                      { id: 'report_review', icon: <ShieldAlert className="w-5 h-5"/>, label: 'İhbar Yönetimi' },
                       { id: 'settings', icon: <Settings className="w-5 h-5"/>, label: 'Ayarlar' },
                       { id: 'registration', icon: <Users className="w-5 h-5"/>, label: 'Kayıt / Google Form' },
                       { id: 'leaders', icon: <Shield className="w-5 h-5"/>, label: 'Lider Yönetimi' },
@@ -9139,6 +9149,8 @@ function MainApp() {
                 </div>
               )}
 
+              {adminTab === 'code_compare' && <CodeComparisonPanel call={runAdminMaintenance}/>}
+              {adminTab === 'report_review' && <ReportReviewPanel call={runAdminMaintenance}/>}
               {adminTab === 'leaders' && <AdminLeaderManager call={runAdminMaintenance}/> }
               {adminTab === 'activities' && <AdminActivities call={runAdminMaintenance}/> }
               {adminTab === 'activity_history' && <ActivityHistory call={runAdminMaintenance}/> }
@@ -9160,6 +9172,7 @@ function MainApp() {
                 </div>
               </div>}
 
+              {adminTab === 'settings' && <ReportTrackingSettings settings={settings} call={runAdminMaintenance}/>}
               {adminTab === 'settings' && (
                 <div className="max-w-2xl mx-auto bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
                   <h2 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2"><Settings className="text-blue-600"/> Sistem Ayarları</h2>
@@ -9179,7 +9192,7 @@ function MainApp() {
                     </div>
                     <p className="text-xs font-semibold text-slate-500 mt-2">Durum: {settings.showKrokiZoomControls === true ? 'Açık' : 'Kapalı'} · Değişiklik ayrı kaydedilir.</p>
                   </section>
-                  <form key={stableJson({...settings, showKrokiZoomControls: undefined})} onSubmit={async (e) => {
+                  <form key={stableJson({...settings, showKrokiZoomControls: undefined, secondReportTrackingMinutes:undefined, falseReportTrackingMinutes:undefined})} onSubmit={async (e) => {
                      e.preventDefault();
                      if (systemSettingsSavingRef.current) return;
                      const formData = new FormData(e.currentTarget);
@@ -9516,7 +9529,9 @@ function MainApp() {
                 </div>
               )}
 
+              {adminTab === 'logs' && <FilteredLogsPanel call={runAdminMaintenance}/>}
               {adminTab === 'logs' && (
+                <details className="mt-4 rounded-2xl border border-slate-200 bg-white"><summary className="cursor-pointer p-4 font-bold text-slate-800">Genel Kayıt Arşivi / Yedekleme / Silme</summary>
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
                      <div>
@@ -9582,6 +9597,7 @@ function MainApp() {
                       </table>
                    )}
                 </div>
+                </details>
               )}
 
               {adminTab === 'push_status' && (

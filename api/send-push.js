@@ -30,6 +30,8 @@ export default async function handler(req, res) {
         title = 'İhlal Bildirimi'; body = 'Hesabınıza 1 ihlal işlenmiştir. Gerekçeyi sistemde İhlal Bildirimleri bölümünde görüntüleyebilirsiniz.';
       } else if (event.type === 'ADMIN_MASA_MESAJI') {
         title = event.notificationTitle || 'Yönetici Masa Kontrol Mesajı'; body = event.notificationBody || event.message;
+      } else if(event.immediate===true && event.type==='İHBAR'){
+        title=event.notificationTitle||'Masa kullanımınız sonlandırıldı';body=event.notificationBody||'İkinci ihbar nedeniyle masa kullanımınız sonlandırıldı.';
       } else {
         const config = await dataCollection('sgmConfig').doc('settings').get();
         const minutes = Number(config.data()?.reportWaitTime) || 5;
